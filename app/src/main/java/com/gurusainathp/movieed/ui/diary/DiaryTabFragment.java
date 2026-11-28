@@ -95,7 +95,8 @@ public class DiaryTabFragment extends Fragment {
                         requireContext(),
                         item.movie.getTmdbId(),
                         item.movie.getTitle(),
-                        item.movie.getPosterPath()
+                        item.movie.getPosterPath(),
+                        item.movie.isTv()
                 );
             }
         }, tabType == TAB_WATCHLIST);
@@ -194,6 +195,13 @@ public class DiaryTabFragment extends Fragment {
             if (state.reaction != null) {
                 String r = item.log.getReaction();
                 if (r == null || !r.equalsIgnoreCase(state.reaction)) continue;
+            }
+
+            // Media type filter
+            if (state.media == DiaryFilterBar.Media.MOVIES) {
+                if (item.movie == null || item.movie.isTv()) continue;
+            } else if (state.media == DiaryFilterBar.Media.SERIES) {
+                if (item.movie == null || !item.movie.isTv()) continue;
             }
 
             // Provider filter
