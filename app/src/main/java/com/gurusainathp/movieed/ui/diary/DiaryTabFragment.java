@@ -20,6 +20,7 @@ import com.gurusainathp.movieed.data.remote.api.TmdbClient;
 import com.gurusainathp.movieed.data.remote.dto.TmdbCountryWatchProvidersDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbProviderDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
+import com.gurusainathp.movieed.domain.AppPreloader;
 import com.gurusainathp.movieed.ui.movie.LocalProviderMapper;
 import com.gurusainathp.movieed.ui.movie.MovieDetailsActivity;
 
@@ -35,7 +36,7 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-public class DiaryTabFragment extends Fragment {
+public class DiaryTabFragment extends Fragment implements DiaryFilterBar.DataProvider {
 
     public static final int TAB_WATCHED = 0;
     public static final int TAB_WATCHLIST = 1;
@@ -49,7 +50,7 @@ public class DiaryTabFragment extends Fragment {
     private DiaryFilterBar filterBar;
 
     private List<MovieLogWithDetails> currentAllLogs = new ArrayList<>();
-    private final Map<Long, Set<Integer>> movieProvidersMap = new HashMap<>();
+    private final Map<Long, Set<Integer>> movieProvidersMap = AppPreloader.getGlobalMovieProvidersCache();
 
     public static DiaryTabFragment newInstance(int tabType) {
         DiaryTabFragment fragment = new DiaryTabFragment();
@@ -104,7 +105,7 @@ public class DiaryTabFragment extends Fragment {
         rvGrid.setLayoutManager(new GridLayoutManager(requireContext(), 3));
         rvGrid.setAdapter(adapter);
 
-        filterBar = new DiaryFilterBar(view, tabType == TAB_WATCHED, state -> applyFilterAndRender());
+        filterBar = new DiaryFilterBar(view, tabType == TAB_WATCHED, this, state -> applyFilterAndRender());
 
         observeViewModel();
     }
@@ -112,71 +113,72 @@ public class DiaryTabFragment extends Fragment {
     private void observeViewModel() {
         viewModel.getDiaryLogs().observe(getViewLifecycleOwner(), logs -> {
             currentAllLogs = logs != null ? logs : new ArrayList<>();
-            if (!currentAllLogs.isEmpty()) {
-                fetchTabProviders();
-            }
             applyFilterAndRender();
         });
     }
 
-    private void fetchTabProviders() {
+    @Override
+    public int getTotalCount() {
+        int count = 0;
         for (MovieLogWithDetails item : currentAllLogs) {
+            if (item == null || item.log == null) continue;
             boolean isRelevant = (tabType == TAB_WATCHED && item.log.getReaction() != null && !item.log.getReaction().isEmpty())
                     || (tabType == TAB_WATCHLIST && item.log.isWatchlist());
-
-            if (isRelevant && item.movie != null) {
-                long movieId = item.movie.getTmdbId();
-                if (!movieProvidersMap.containsKey(movieId)) {
-                    Call<TmdbWatchProvidersResponseDto> call = TmdbClient.getApiService()
-                            .getMovieWatchProviders((int) movieId, BuildConfig.TMDB_API_KEY);
-
-                    call.enqueue(new Callback<TmdbWatchProvidersResponseDto>() {
-                        @Override
-                        public void onResponse(@NonNull Call<TmdbWatchProvidersResponseDto> call,
-                                               @NonNull Response<TmdbWatchProvidersResponseDto> response) {
-                            Set<Integer> providerIds = new HashSet<>();
-                            if (response.isSuccessful() && response.body() != null && response.body().getResults() != null) {
-                                TmdbCountryWatchProvidersDto in = response.body().getResults().get("IN");
-                                if (in != null) {
-                                    addProvidersToSet(in.getFlatrate(), providerIds);
-                                    addProvidersToSet(in.getRent(), providerIds);
-                                    addProvidersToSet(in.getBuy(), providerIds);
-                                }
-                            }
-                            movieProvidersMap.put(movieId, providerIds);
-                            applyFilterAndRender();
-                        }
-
-                        @Override
-                        public void onFailure(@NonNull Call<TmdbWatchProvidersResponseDto> call, @NonNull Throwable t) {}
-                    });
-                }
-            }
+            if (isRelevant) count++;
         }
+        return count;
     }
 
-    private void addProvidersToSet(List<TmdbProviderDto> list, Set<Integer> targetSet) {
-        if (list == null) return;
-        for (TmdbProviderDto p : list) {
-            if (p != null) {
-                targetSet.add(p.getProviderId());
-                int localRes = LocalProviderMapper.getLocalDrawableRes(p);
-                if (localRes == R.drawable.ic_provider_netflix) targetSet.add(8);
-                else if (localRes == R.drawable.ic_provider_prime_video) { targetSet.add(9); targetSet.add(119); }
-                else if (localRes == R.drawable.jiohotstar) { targetSet.add(122); targetSet.add(337); }
-                else if (localRes == R.drawable.sonyliv) targetSet.add(237);
-                else if (localRes == R.drawable.zee5) targetSet.add(232);
-                else if (localRes == R.drawable.ic_provider_apple_tv_plus) { targetSet.add(2); targetSet.add(350); }
-                else if (localRes == R.drawable.mx_player) targetSet.add(134);
-                else if (localRes == R.drawable.ic_provider_youtube_premium) targetSet.add(192);
-                else if (localRes == R.drawable.ic_provider_crunchyroll) targetSet.add(283);
-                else if (localRes == R.drawable.mubi_logo) targetSet.add(11);
-                else if (localRes == R.drawable.ic_provider_lionsgate_plus) targetSet.add(569);
-                else if (localRes == R.drawable.ic_provider_paramount_plus) targetSet.add(531);
-                else if (localRes == R.drawable.ic_provider_plex) targetSet.add(538);
-                else if (localRes == R.drawable.ic_provider_tubi) targetSet.add(73);
+    @Override
+    public int getCountForReaction(@Nullable String reaction) {
+        int count = 0;
+        for (MovieLogWithDetails item : currentAllLogs) {
+            if (item == null || item.log == null) continue;
+            boolean isRelevant = (tabType == TAB_WATCHED && item.log.getReaction() != null && !item.log.getReaction().isEmpty())
+                    || (tabType == TAB_WATCHLIST && item.log.isWatchlist());
+            if (!isRelevant) continue;
+
+            if (reaction != null) {
+                String r = item.log.getReaction();
+                if (r == null || !r.equalsIgnoreCase(reaction)) continue;
+            }
+            count++;
+        }
+        return count;
+    }
+
+    @Override
+    public int getCountForMedia(@NonNull DiaryFilterBar.Media media) {
+        int count = 0;
+        for (MovieLogWithDetails item : currentAllLogs) {
+            if (item == null || item.log == null) continue;
+            boolean isRelevant = (tabType == TAB_WATCHED && item.log.getReaction() != null && !item.log.getReaction().isEmpty())
+                    || (tabType == TAB_WATCHLIST && item.log.isWatchlist());
+            if (!isRelevant) continue;
+
+            if (media == DiaryFilterBar.Media.MOVIES && (item.movie == null || item.movie.isTv())) continue;
+            if (media == DiaryFilterBar.Media.SERIES && (item.movie == null || !item.movie.isTv())) continue;
+            count++;
+        }
+        return count;
+    }
+
+    @Override
+    public int getCountForProvider(int providerId) {
+        if (providerId == DiaryFilterBar.State.ALL_PROVIDERS) return getTotalCount();
+        int count = 0;
+        for (MovieLogWithDetails item : currentAllLogs) {
+            if (item == null || item.log == null) continue;
+            boolean isRelevant = (tabType == TAB_WATCHED && item.log.getReaction() != null && !item.log.getReaction().isEmpty())
+                    || (tabType == TAB_WATCHLIST && item.log.isWatchlist());
+            if (!isRelevant) continue;
+
+            Set<Integer> providerIds = item.movie != null ? movieProvidersMap.get((long) item.movie.getTmdbId()) : null;
+            if (providerIds != null && providerIds.contains(providerId)) {
+                count++;
             }
         }
+        return count;
     }
 
     private void applyFilterAndRender() {

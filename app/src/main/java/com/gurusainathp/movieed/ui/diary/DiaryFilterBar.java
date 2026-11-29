@@ -136,10 +136,18 @@ public final class DiaryFilterBar {
         }
     }
 
+    public interface DataProvider {
+        int getCountForReaction(@Nullable String reaction);
+        int getCountForMedia(@NonNull Media media);
+        int getCountForProvider(int providerId);
+        int getTotalCount();
+    }
+
     public interface Listener {
         void onFilterChanged(@NonNull State state);
     }
 
+    private final DataProvider dataProvider;
     private final Listener listener;
     private final Chip chipProvider;
     private final Chip chipReaction;
@@ -150,7 +158,8 @@ public final class DiaryFilterBar {
     private List<Provider> providers = new ArrayList<>(DEFAULT_PROVIDERS);
     private State state = State.defaults();
 
-    public DiaryFilterBar(@NonNull View root, boolean showReactions, @NonNull Listener listener) {
+    public DiaryFilterBar(@NonNull View root, boolean showReactions, @NonNull DataProvider dataProvider, @NonNull Listener listener) {
+        this.dataProvider = dataProvider;
         this.listener = listener;
 
         chipProvider = root.findViewById(R.id.chip_provider);
@@ -202,23 +211,51 @@ public final class DiaryFilterBar {
         render();
     }
 
+    private static final class ProviderCount {
+        final Provider provider;
+        final int count;
+
+        ProviderCount(Provider provider, int count) {
+            this.provider = provider;
+            this.count = count;
+        }
+    }
+
     private void showProviderMenu() {
         List<FilterDropdown.Option> options = new ArrayList<>();
-        options.add(new FilterDropdown.Option(State.ALL_PROVIDERS, "All services", null,
+        int allCount = dataProvider != null ? dataProvider.getTotalCount() : 0;
+        options.add(new FilterDropdown.Option(State.ALL_PROVIDERS, "All services", String.valueOf(allCount),
                 state.providerId == State.ALL_PROVIDERS, false));
+
+        List<ProviderCount> pcList = new ArrayList<>();
         for (Provider p : providers) {
-            options.add(new FilterDropdown.Option(p.id, p.name, null, p.id == state.providerId, false));
+            int count = dataProvider != null ? dataProvider.getCountForProvider(p.id) : 0;
+            pcList.add(new ProviderCount(p, count));
         }
+
+        Collections.sort(pcList, (a, b) -> {
+            int comp = Integer.compare(b.count, a.count);
+            if (comp != 0) return comp;
+            return a.provider.name.compareToIgnoreCase(b.provider.name);
+        });
+
+        for (ProviderCount pc : pcList) {
+            options.add(new FilterDropdown.Option(pc.provider.id, pc.provider.name, String.valueOf(pc.count),
+                    pc.provider.id == state.providerId, pc.count == 0));
+        }
+
         FilterDropdown.show(chipProvider, options, id -> update(state.withProvider(id)));
     }
 
     private void showReactionMenu() {
         List<FilterDropdown.Option> options = new ArrayList<>();
-        options.add(new FilterDropdown.Option(0, "Any reaction", null, state.reaction == null, false));
+        int anyCount = dataProvider != null ? dataProvider.getCountForReaction(null) : 0;
+        options.add(new FilterDropdown.Option(0, "Any reaction", String.valueOf(anyCount), state.reaction == null, false));
         for (int i = 0; i < REACTION_KEYS.length; i++) {
             String key = REACTION_KEYS[i];
-            options.add(new FilterDropdown.Option(i + 1, reactionLabel(key), null,
-                    key.equals(state.reaction), false));
+            int count = dataProvider != null ? dataProvider.getCountForReaction(key) : 0;
+            options.add(new FilterDropdown.Option(i + 1, reactionLabel(key), String.valueOf(count),
+                    key.equals(state.reaction), count == 0));
         }
         FilterDropdown.show(chipReaction, options,
                 id -> update(state.withReaction(id == 0 ? null : REACTION_KEYS[id - 1])));
@@ -227,7 +264,8 @@ public final class DiaryFilterBar {
     private void showTypeMenu() {
         List<FilterDropdown.Option> options = new ArrayList<>();
         for (Media m : Media.values()) {
-            options.add(new FilterDropdown.Option(m.ordinal(), m.label, null, m == state.media, false));
+            int count = dataProvider != null ? dataProvider.getCountForMedia(m) : 0;
+            options.add(new FilterDropdown.Option(m.ordinal(), m.label, String.valueOf(count), m == state.media, count == 0));
         }
         FilterDropdown.show(chipType, options, id -> update(state.withMedia(Media.values()[id])));
     }
