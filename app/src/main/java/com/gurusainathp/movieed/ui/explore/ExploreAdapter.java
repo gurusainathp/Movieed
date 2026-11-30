@@ -7,6 +7,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -144,18 +145,37 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
             if (currentLog != null) {
                 if (currentLog.isWatchlist()) {
                     btnWatchlist.setText("✓ In Watchlist");
+                    btnWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                            ContextCompat.getColor(itemView.getContext(), R.color.movieed_primary_dark)));
+                    btnWatchlist.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_text_primary));
                 } else {
                     btnWatchlist.setText("+ Watchlist");
+                    btnWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                            ContextCompat.getColor(itemView.getContext(), R.color.movieed_surface)));
+                    btnWatchlist.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_text_primary));
                 }
 
                 if (currentLog.getReaction() != null && !currentLog.getReaction().isEmpty()) {
-                    btnRate.setText(MovieLogEntity.getLabelForReaction(currentLog.getReaction()));
+                    btnRate.setText("Rated " + MovieLogEntity.getEmojiForReaction(currentLog.getReaction()));
+                    btnRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                            ContextCompat.getColor(itemView.getContext(), R.color.movieed_accent)));
+                    btnRate.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_background));
                 } else {
                     btnRate.setText("Rate");
+                    btnRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                            ContextCompat.getColor(itemView.getContext(), R.color.movieed_primary)));
+                    btnRate.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_background));
                 }
             } else {
                 btnWatchlist.setText("+ Watchlist");
+                btnWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                        ContextCompat.getColor(itemView.getContext(), R.color.movieed_surface)));
+                btnWatchlist.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_text_primary));
+
                 btnRate.setText("Rate");
+                btnRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                        ContextCompat.getColor(itemView.getContext(), R.color.movieed_primary)));
+                btnRate.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_background));
             }
 
             if (layoutHeaderDetails != null) {
