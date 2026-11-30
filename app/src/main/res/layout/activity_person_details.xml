@@ -16,8 +16,7 @@
         android:scaleType="centerCrop"
         tools:src="@tools:sample/backgrounds/scenic" />
 
-    <!-- Flat dim in the page colour: just lowers the backdrop's visibility, no gradient.
-         Raise/lower android:alpha to taste (0.0 = fully visible, 1.0 = hidden). -->
+    <!-- Backdrop dim layer -->
     <View
         android:id="@+id/view_backdrop_dim"
         android:layout_width="match_parent"
@@ -35,99 +34,91 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingTop="70dp">
 
-            <!-- ============ HEADER ============ -->
-            <FrameLayout
+            <!-- Person Info Header with Profile Photo on the Right -->
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
+                android:layout_height="wrap_content"
+                android:gravity="top"
+                android:orientation="horizontal"
+                android:paddingHorizontal="20dp">
 
+                <!-- Left Details -->
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:gravity="top"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="20dp"
-                    android:paddingTop="28dp"
-                    android:paddingBottom="20dp">
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                    <!-- Left: role pill, name, facts -->
-                    <LinearLayout
-                        android:layout_width="0dp"
+                    <TextView
+                        android:id="@+id/tv_person_department"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:background="@drawable/bg_unselected_filter"
+                        android:letterSpacing="0.1"
+                        android:paddingHorizontal="8dp"
+                        android:paddingVertical="4dp"
+                        android:textAllCaps="true"
+                        android:textColor="@color/movieed_primary"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        tools:text="ACTOR" />
 
-                        <TextView
-                            android:id="@+id/tv_person_department"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_unselected_filter"
-                            android:letterSpacing="0.1"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="4dp"
-                            android:textAllCaps="true"
-                            android:textColor="@color/movieed_primary"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            tools:text="Actor" />
+                    <TextView
+                        android:id="@+id/tv_person_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/movieed_text_primary"
+                        android:textSize="26sp"
+                        android:textStyle="bold"
+                        tools:text="Christian Bale" />
 
-                        <TextView
-                            android:id="@+id/tv_person_name"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:ellipsize="end"
-                            android:maxLines="3"
-                            android:textColor="@color/movieed_text_primary"
-                            android:textSize="28sp"
-                            android:textStyle="bold"
-                            tools:text="Christian Bale" />
-
-                        <TextView
-                            android:id="@+id/tv_person_info"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:lineSpacingExtra="3dp"
-                            android:textColor="@color/movieed_text_secondary"
-                            android:textSize="13sp"
-                            tools:text="Born: Jan 30, 1974\nHaverfordwest, Wales" />
-
-                    </LinearLayout>
-
-                    <!-- Right: profile photo -->
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/card_person_profile"
-                        android:layout_width="120dp"
-                        android:layout_height="170dp"
-                        android:layout_marginStart="16dp"
-                        app:cardBackgroundColor="@color/movieed_surface"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="6dp"
-                        app:strokeColor="@color/movieed_border"
-                        app:strokeWidth="1dp">
-
-                        <com.google.android.material.imageview.ShapeableImageView
-                            android:id="@+id/iv_person_profile"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:background="@color/movieed_surface_elevated"
-                            android:contentDescription="@null"
-                            android:scaleType="centerCrop"
-                            tools:src="@tools:sample/backgrounds/scenic" />
-
-                    </com.google.android.material.card.MaterialCardView>
+                    <TextView
+                        android:id="@+id/tv_person_info"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/movieed_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        tools:text="Born: Jan 30, 1974\nHaverfordwest, Wales" />
 
                 </LinearLayout>
 
-            </FrameLayout>
+                <!-- Right Profile Photo Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/card_person_profile"
+                    android:layout_width="110dp"
+                    android:layout_height="160dp"
+                    android:layout_marginStart="14dp"
+                    app:cardBackgroundColor="@color/movieed_surface"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="6dp"
+                    app:strokeColor="@color/movieed_border"
+                    app:strokeWidth="1dp">
 
-            <!-- ============ STATS: plain row with hairline dividers, no cards ============ -->
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/iv_person_profile"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@color/movieed_surface_elevated"
+                        android:contentDescription="@null"
+                        android:scaleType="centerCrop"
+                        tools:src="@tools:sample/backgrounds/scenic" />
+
+                </com.google.android.material.card.MaterialCardView>
+
+            </LinearLayout>
+
+            <!-- ============ STATS BAR ============ -->
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="24dp"
                 android:background="@color/movieed_border" />
 
             <LinearLayout
@@ -138,6 +129,7 @@
                 android:orientation="horizontal"
                 android:paddingVertical="16dp">
 
+                <!-- Movies -->
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -150,7 +142,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textColor="@color/movieed_primary"
-                        android:textSize="22sp"
+                        android:textSize="20sp"
                         android:textStyle="bold"
                         tools:text="48" />
 
@@ -170,6 +162,7 @@
                     android:layout_height="28dp"
                     android:background="@color/movieed_border" />
 
+                <!-- Series -->
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -182,7 +175,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textColor="@color/movieed_primary"
-                        android:textSize="22sp"
+                        android:textSize="20sp"
                         android:textStyle="bold"
                         tools:text="6" />
 
@@ -202,6 +195,7 @@
                     android:layout_height="28dp"
                     android:background="@color/movieed_border" />
 
+                <!-- Active Since -->
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -214,7 +208,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:textColor="@color/movieed_primary"
-                        android:textSize="22sp"
+                        android:textSize="20sp"
                         android:textStyle="bold"
                         tools:text="1989" />
 
@@ -288,9 +282,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="20dp"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:ellipsize="end"
-                android:lineSpacingExtra="5dp"
+                android:justificationMode="inter_word"
+                android:lineSpacingExtra="4dp"
                 android:maxLines="4"
                 android:textColor="@color/movieed_text_primary"
                 android:textSize="14sp"
@@ -310,9 +305,7 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-            <!-- ============ KNOWN FOR ============
-                 Same pattern as the Home screen lists (20dp start padding on the list itself,
-                 no negative margins), so the first poster lines up with the headings. -->
+            <!-- ============ KNOWN FOR ============ -->
             <TextView
                 android:id="@+id/tv_known_for_header"
                 android:layout_width="wrap_content"
@@ -374,8 +367,6 @@
 
                 </LinearLayout>
 
-                <!-- One compact row of equal-size chips. Dropdown chips open a menu;
-                     the two toggle chips switch on/off. Chips that don't apply are hidden. -->
                 <HorizontalScrollView
                     android:id="@+id/scroll_filters"
                     android:layout_width="match_parent"
@@ -459,7 +450,6 @@
                     </LinearLayout>
                 </HorizontalScrollView>
 
-                <!-- Plain list: hairline dividers are drawn by ListDividerDecoration -->
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rv_person_filmography"
                     android:layout_width="match_parent"

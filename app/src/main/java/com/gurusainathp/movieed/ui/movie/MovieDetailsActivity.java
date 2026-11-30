@@ -60,6 +60,8 @@ public class MovieDetailsActivity extends AppCompatActivity {
     private TextView tvTitle;
     private TextView tvYear;
     private TextView tvOverview;
+    private TextView tvReadMore;
+    private boolean isOverviewExpanded = false;
     private RecyclerView cgGenres;
     private GenreBadgeAdapter genreAdapter;
 
@@ -101,6 +103,20 @@ public class MovieDetailsActivity extends AppCompatActivity {
         tvTitle = findViewById(R.id.tv_details_title);
         tvYear = findViewById(R.id.tv_details_year);
         tvOverview = findViewById(R.id.tv_details_overview);
+        tvReadMore = findViewById(R.id.tv_read_more);
+
+        if (tvReadMore != null) {
+            tvReadMore.setOnClickListener(v -> {
+                isOverviewExpanded = !isOverviewExpanded;
+                if (isOverviewExpanded) {
+                    tvOverview.setMaxLines(Integer.MAX_VALUE);
+                    tvReadMore.setText("Read Less");
+                } else {
+                    tvOverview.setMaxLines(4);
+                    tvReadMore.setText("Read More");
+                }
+            });
+        }
         cgGenres = findViewById(R.id.cg_movie_genres);
 
         tvStatRuntime = findViewById(R.id.tv_stat_runtime);
@@ -176,7 +192,17 @@ public class MovieDetailsActivity extends AppCompatActivity {
                 if (releaseDate != null && releaseDate.length() >= 4) {
                     tvYear.setText(releaseDate.substring(0, 4));
                 }
-                tvOverview.setText(dto.getOverview());
+                if (dto.getOverview() != null && !dto.getOverview().isEmpty()) {
+                    tvOverview.setText(dto.getOverview());
+                    if (tvReadMore != null) {
+                        tvReadMore.setVisibility(View.VISIBLE);
+                    }
+                } else {
+                    tvOverview.setText("No overview available.");
+                    if (tvReadMore != null) {
+                        tvReadMore.setVisibility(View.GONE);
+                    }
+                }
 
                 double voteAvg = dto.getVoteAverage();
 

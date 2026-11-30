@@ -6,21 +6,22 @@
     android:layout_height="match_parent"
     android:background="@color/movieed_background">
 
-    <!-- Full-bleed backdrop background like explore -->
+    <!-- Full-bleed backdrop background -->
     <ImageView
         android:id="@+id/iv_backdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@color/movieed_surface_elevated"
         android:contentDescription="@null"
         android:scaleType="centerCrop"
-        android:background="@color/movieed_surface_elevated"
         tools:src="@tools:sample/backgrounds/scenic" />
 
-    <!-- Dark gradient overlay for readability -->
+    <!-- Dark backdrop dim layer -->
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#B30F1015" />
+        android:alpha="0.75"
+        android:background="@color/movieed_background" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -32,15 +33,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
             android:paddingTop="70dp">
 
             <!-- Movie Info Header with Poster on the Right -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="top"
                 android:orientation="horizontal"
-                android:gravity="top">
+                android:paddingHorizontal="20dp">
 
                 <!-- Left Details -->
                 <LinearLayout
@@ -107,7 +108,7 @@
 
                 </LinearLayout>
 
-                <!-- Right Movie Poster Card (replaces the reason box position) -->
+                <!-- Right Movie Poster Card -->
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="110dp"
                     android:layout_height="160dp"
@@ -122,8 +123,9 @@
                         android:id="@+id/iv_details_poster"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:scaleType="centerCrop"
                         android:background="@color/movieed_surface_elevated"
+                        android:contentDescription="@null"
+                        android:scaleType="centerCrop"
                         tools:src="@tools:sample/backgrounds/scenic" />
 
                 </com.google.android.material.card.MaterialCardView>
@@ -134,12 +136,14 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
+                android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="24dp"
                 android:background="@color/movieed_border" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingVertical="16dp">
@@ -243,40 +247,60 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
+                android:layout_marginHorizontal="20dp"
                 android:background="@color/movieed_border" />
 
             <!-- Synopsis Section -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="28dp"
+                android:letterSpacing="0.12"
                 android:text="SYNOPSIS"
                 android:textColor="@color/movieed_primary"
                 android:textSize="12sp"
-                android:letterSpacing="0.1"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tv_details_overview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="8dp"
+                android:ellipsize="end"
                 android:justificationMode="inter_word"
                 android:lineSpacingExtra="4dp"
+                android:maxLines="4"
                 android:textColor="@color/movieed_text_primary"
                 android:textSize="14sp"
                 tools:text="The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb." />
+
+            <TextView
+                android:id="@+id/tv_read_more"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="4dp"
+                android:background="?attr/selectableItemBackground"
+                android:paddingVertical="8dp"
+                android:text="Read More"
+                android:textColor="@color/movieed_accent"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <!-- Cast Section -->
             <TextView
                 android:id="@+id/tv_cast_header"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="24dp"
+                android:letterSpacing="0.12"
                 android:text="TOP CAST"
                 android:textColor="@color/movieed_primary"
                 android:textSize="12sp"
-                android:letterSpacing="0.1"
                 android:textStyle="bold" />
 
             <androidx.recyclerview.widget.RecyclerView
@@ -286,6 +310,8 @@
                 android:layout_marginTop="12dp"
                 android:clipToPadding="false"
                 android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                 tools:listitem="@layout/item_cast" />
 
@@ -294,11 +320,12 @@
                 android:id="@+id/tv_crew_header"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="24dp"
+                android:letterSpacing="0.12"
                 android:text="KEY CREW"
                 android:textColor="@color/movieed_primary"
                 android:textSize="12sp"
-                android:letterSpacing="0.1"
                 android:textStyle="bold" />
 
             <androidx.recyclerview.widget.RecyclerView
@@ -308,6 +335,8 @@
                 android:layout_marginTop="12dp"
                 android:clipToPadding="false"
                 android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                 tools:listitem="@layout/item_cast" />
 
@@ -316,11 +345,12 @@
                 android:id="@+id/tv_recommendations_header"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="24dp"
+                android:letterSpacing="0.12"
                 android:text="MORE LIKE THIS"
                 android:textColor="@color/movieed_primary"
                 android:textSize="12sp"
-                android:letterSpacing="0.1"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
@@ -331,6 +361,8 @@
                 android:layout_marginTop="12dp"
                 android:clipToPadding="false"
                 android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
                 android:visibility="gone"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                 tools:listitem="@layout/item_home_movie_card" />
