@@ -1,6 +1,5 @@
 package com.gurusainathp.movieed.ui.movie;
 
-import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -11,6 +10,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -341,40 +341,54 @@ public class MovieDetailsActivity extends AppCompatActivity {
 
             if (inWatchlist) {
                 btnActionWatchlist.setText("✓ In Watchlist");
+                btnActionWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                        ContextCompat.getColor(this, R.color.movieed_primary_dark)));
+                btnActionWatchlist.setTextColor(ContextCompat.getColor(this, R.color.movieed_text_primary));
             } else {
                 btnActionWatchlist.setText("+ Watchlist");
+                btnActionWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                        ContextCompat.getColor(this, R.color.movieed_surface)));
+                btnActionWatchlist.setTextColor(ContextCompat.getColor(this, R.color.movieed_text_primary));
             }
 
             if (reaction != null && !reaction.isEmpty()) {
                 btnActionRate.setText("Rated " + MovieLogEntity.getEmojiForReaction(reaction));
+                btnActionRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                        ContextCompat.getColor(this, R.color.movieed_accent)));
+                btnActionRate.setTextColor(ContextCompat.getColor(this, R.color.movieed_background));
             } else {
                 btnActionRate.setText("Rate");
+                btnActionRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                        ContextCompat.getColor(this, R.color.movieed_primary)));
+                btnActionRate.setTextColor(ContextCompat.getColor(this, R.color.movieed_background));
             }
         } else {
             btnActionWatchlist.setText("+ Watchlist");
+            btnActionWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.movieed_surface)));
+            btnActionWatchlist.setTextColor(ContextCompat.getColor(this, R.color.movieed_text_primary));
+
             btnActionRate.setText("Rate");
+            btnActionRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(this, R.color.movieed_primary)));
+            btnActionRate.setTextColor(ContextCompat.getColor(this, R.color.movieed_background));
         }
     }
 
     private void openReactionPicker() {
-        Dialog dialog = new Dialog(this);
-        dialog.setContentView(R.layout.dialog_reaction_picker);
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
+        String currentReaction = currentLogEntity != null ? currentLogEntity.getReaction() : null;
+        ReactionPickerBottomSheetDialogFragment fragment = ReactionPickerBottomSheetDialogFragment.newInstance(currentReaction);
+        fragment.setOnReactionSelectedListener(new ReactionPickerBottomSheetDialogFragment.OnReactionSelectedListener() {
+            @Override
+            public void onReactionSelected(String reaction) {
+                viewModel.saveReaction(currentMovieDto, reaction, isTv, currentLogEntity);
+            }
 
-        View btnLove = dialog.findViewById(R.id.btn_reaction_love);
-        View btnLike = dialog.findViewById(R.id.btn_reaction_like);
-        View btnUmm = dialog.findViewById(R.id.btn_reaction_umm);
-        View btnDislike = dialog.findViewById(R.id.btn_reaction_dislike);
-        View btnHate = dialog.findViewById(R.id.btn_reaction_hate);
-
-        if (btnLove != null) btnLove.setOnClickListener(v -> { viewModel.saveReaction(currentMovieDto, "LOVE", isTv, currentLogEntity); dialog.dismiss(); });
-        if (btnLike != null) btnLike.setOnClickListener(v -> { viewModel.saveReaction(currentMovieDto, "LIKE", isTv, currentLogEntity); dialog.dismiss(); });
-        if (btnUmm != null) btnUmm.setOnClickListener(v -> { viewModel.saveReaction(currentMovieDto, "UMM", isTv, currentLogEntity); dialog.dismiss(); });
-        if (btnDislike != null) btnDislike.setOnClickListener(v -> { viewModel.saveReaction(currentMovieDto, "DISLIKE", isTv, currentLogEntity); dialog.dismiss(); });
-        if (btnHate != null) btnHate.setOnClickListener(v -> { viewModel.saveReaction(currentMovieDto, "HATE", isTv, currentLogEntity); dialog.dismiss(); });
-
-        dialog.show();
+            @Override
+            public void onReactionCleared() {
+                viewModel.saveReaction(currentMovieDto, null, isTv, currentLogEntity);
+            }
+        });
+        fragment.show(getSupportFragmentManager(), "reaction_picker");
     }
 }
