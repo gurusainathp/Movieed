@@ -12,25 +12,48 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
+/**
+ * What we know about the user's taste.
+ * <p>
+ * Affinities are in [-1, 1]: the (recency-weighted) average reaction to movies with that
+ * attribute, shrunk toward 0 when there is little evidence (sum / (n + SHRINKAGE)).
+ * One love in a genre -> 0.33, five loves -> 0.71, so a single movie can't define taste.
+ */
 public class TasteProfile {
 
-    public static final double DEFAULT_HALF_LIFE_DAYS = 180.0;
+    public static final double DEFAULT_HALF_LIFE_DAYS = 365.0;
+    private static final float SHRINKAGE = 2f;
+    private static final float MIN_RECENCY = 0.25f;   // old tastes fade but never vanish
+    private static final float AVOID_THRESHOLD = -0.35f;
 
+    // ---- What the user has logged ----
     public final Set<Long> loggedMovieIds = new HashSet<>();
     public final Set<Long> avoidedMovieIds = new HashSet<>();
     public final List<MovieEntity> lovedMovies = new ArrayList<>();
     public final List<MovieEntity> likedMovies = new ArrayList<>();
     public final List<MovieEntity> positiveSeeds = new ArrayList<>();
+    public final Set<Integer> lovedIds = new HashSet<>();
+    /**
+     * tmdbId -> seed strength (love 1.0, like 0.5, times recency).
+     */
+    public final Map<Integer, Float> seedWeights = new HashMap<>();
 
+    // ---- Affinities (-1..1) ----
     public final Map<Integer, Float> genreAffinities = new HashMap<>();
     public final Map<String, Float> languageAffinities = new HashMap<>();
     public final Map<String, Float> decadeAffinities = new HashMap<>();
-    public final Map<Integer, Float> directorAffinities = new HashMap<>();
-    public final Map<Integer, Float> personAffinity = new HashMap<>();
-    public final Map<String, String> personNames = new HashMap<>();
+    /**
+     * How many rated movies the user has in each genre (for the wildcard lane).
+     */
+    public final Map<Integer, Integer> genreExposure = new HashMap<>();
 
     public final Set<Integer> avoidedGenreIds = new HashSet<>();
     public final Set<String> avoidedLanguages = new HashSet<>();
+
+    // ---- Kept for compatibility with other code ----
+    public final Map<Integer, Float> directorAffinities = new HashMap<>();
+    public final Map<Integer, Float> personAffinity = new HashMap<>();
+    public final Map<String, String> personNames = new HashMap<>();
 
     private final Random random;
 
@@ -41,6 +64,8 @@ public class TasteProfile {
     public TasteProfile(Random random) {
         this.random = random != null ? random : new Random();
     }
+
+    // ------------------------------------------------------------------ build
 
     public static TasteProfile build(List<MovieLogWithDetails> logs) {
         return build(logs, System.currentTimeMillis(), DEFAULT_HALF_LIFE_DAYS, new Random());
@@ -54,90 +79,234 @@ public class TasteProfile {
         TasteProfile profile = new TasteProfile(random);
         if (logs == null) return profile;
 
+        Map<Integer, Acc> genres = new HashMap<>();
+        Map<String, Acc> languages = new HashMap<>();
+        Map<String, Acc> decades = new HashMap<>();
+
         for (MovieLogWithDetails item : logs) {
-            if (item.log == null) continue;
+            if (item == null || item.log == null) continue;
             long movieId = item.log.getMovieId();
             profile.loggedMovieIds.add(movieId);
 
             Reaction reaction = Reaction.fromRawString(item.log.getReaction());
-            if (reaction == null) continue;
-
-            long timestamp = item.log.getUpdatedAt() > 0 ? item.log.getUpdatedAt() : item.log.getCreatedAt();
-            float decayedWeight = calculateDecayedWeight(reaction, timestamp, nowMs, halfLifeDays);
+            if (reaction == null) continue;   // watchlist-only entry, no opinion yet
 
             if (reaction == Reaction.DISLIKE || reaction == Reaction.HATE) {
                 profile.avoidedMovieIds.add(movieId);
             }
 
             MovieEntity movie = item.movie;
-            if (movie != null) {
-                if (reaction == Reaction.LOVE) {
-                    profile.lovedMovies.add(movie);
-                    profile.positiveSeeds.add(movie);
-                } else if (reaction == Reaction.LIKE) {
-                    profile.likedMovies.add(movie);
-                    profile.positiveSeeds.add(movie);
-                }
+            if (movie == null) continue;
 
-                profile.extractMovieAffinities(movie, decayedWeight);
+            long ts = item.log.getUpdatedAt() > 0 ? item.log.getUpdatedAt() : item.log.getCreatedAt();
+            float recency = recencyFactor(ts, nowMs, halfLifeDays);
+            float weight = signalFor(reaction) * recency;
+
+            if (reaction == Reaction.LOVE) {
+                profile.lovedMovies.add(movie);
+                profile.positiveSeeds.add(movie);
+                profile.lovedIds.add(movie.getTmdbId());
+                profile.seedWeights.put(movie.getTmdbId(), 1.0f * recency);
+            } else if (reaction == Reaction.LIKE) {
+                profile.likedMovies.add(movie);
+                profile.positiveSeeds.add(movie);
+                profile.seedWeights.put(movie.getTmdbId(), 0.5f * recency);
+            }
+
+            // UMM has signal 0: it still counts as evidence, which dilutes (cools) affinities.
+            for (int genreId : parseGenreIds(movie.getGenreIds())) {
+                acc(genres, genreId).add(weight);
+                Integer exposure = profile.genreExposure.get(genreId);
+                profile.genreExposure.put(genreId, exposure != null ? exposure + 1 : 1);
+            }
+
+            String lang = movie.getOriginalLanguage();
+            if (lang != null && !lang.trim().isEmpty()) {
+                acc(languages, lang.trim().toLowerCase()).add(weight);
+            }
+
+            String decade = decadeKey(movie.getReleaseDate());
+            if (decade != null) {
+                acc(decades, decade).add(weight);
             }
         }
 
-        profile.evaluateAvoidSets();
+        for (Map.Entry<Integer, Acc> e : genres.entrySet()) {
+            float affinity = e.getValue().affinity();
+            profile.genreAffinities.put(e.getKey(), affinity);
+            if (affinity <= AVOID_THRESHOLD && e.getValue().n >= 2)
+                profile.avoidedGenreIds.add(e.getKey());
+        }
+        for (Map.Entry<String, Acc> e : languages.entrySet()) {
+            float affinity = e.getValue().affinity();
+            profile.languageAffinities.put(e.getKey(), affinity);
+            if (affinity <= AVOID_THRESHOLD && e.getValue().n >= 2)
+                profile.avoidedLanguages.add(e.getKey());
+        }
+        for (Map.Entry<String, Acc> e : decades.entrySet()) {
+            profile.decadeAffinities.put(e.getKey(), e.getValue().affinity());
+        }
         return profile;
     }
 
-    public static float calculateDecayedWeight(Reaction reaction, long timestampMs, long nowMs, double halfLifeDays) {
-        if (reaction == null) return 0.0f;
-        float baseWeight = reaction.getWeight();
-        if (baseWeight == 0.0f) return 0.0f;
+    /**
+     * LOVE=1, LIKE=0.5, UMM=0, DISLIKE=-0.5, HATE=-1 (derived from Reaction weights).
+     */
+    private static float signalFor(Reaction reaction) {
+        return Math.max(-1f, Math.min(1f, reaction.getWeight() / 3f));
+    }
 
+    private static float recencyFactor(long timestampMs, long nowMs, double halfLifeDays) {
         long ageMs = Math.max(0L, nowMs - timestampMs);
         double halfLifeMs = halfLifeDays * 24.0 * 60.0 * 60.0 * 1000.0;
-        float recencyFactor = (float) Math.pow(0.5, ageMs / halfLifeMs);
-        return baseWeight * recencyFactor;
+        float f = (float) Math.pow(0.5, ageMs / halfLifeMs);
+        return Math.max(MIN_RECENCY, f);
     }
 
-    private void extractMovieAffinities(MovieEntity movie, float weight) {
-        if (movie.getGenreIds() != null && !movie.getGenreIds().isEmpty()) {
-            String[] parts = movie.getGenreIds().split(",");
-            for (String part : parts) {
-                try {
-                    int genreId = Integer.parseInt(part.trim());
-                    Float current = genreAffinities.get(genreId);
-                    genreAffinities.put(genreId, (current != null ? current : 0f) + weight);
-                } catch (NumberFormatException ignored) {}
-            }
+    private static <K> Acc acc(Map<K, Acc> map, K key) {
+        Acc a = map.get(key);
+        if (a == null) {
+            a = new Acc();
+            map.put(key, a);
+        }
+        return a;
+    }
+
+    private static class Acc {
+        float sum;
+        int n;
+
+        void add(float w) {
+            sum += w;
+            n++;
         }
 
-        if (movie.getOriginalLanguage() != null && !movie.getOriginalLanguage().trim().isEmpty()) {
-            String lang = movie.getOriginalLanguage().trim().toLowerCase();
-            Float current = languageAffinities.get(lang);
-            languageAffinities.put(lang, (current != null ? current : 0f) + weight);
+        float affinity() {
+            return sum / (n + SHRINKAGE);
         }
+    }
 
-        if (movie.getReleaseDate() != null && movie.getReleaseDate().length() >= 4) {
+    // ---------------------------------------------------------------- helpers
+
+    public static List<Integer> parseGenreIds(String csv) {
+        List<Integer> ids = new ArrayList<>();
+        if (csv == null || csv.trim().isEmpty()) return ids;
+        for (String part : csv.split(",")) {
             try {
-                int year = Integer.parseInt(movie.getReleaseDate().substring(0, 4));
-                String decade = (year / 10 * 10) + "s";
-                Float current = decadeAffinities.get(decade);
-                decadeAffinities.put(decade, (current != null ? current : 0f) + weight);
-            } catch (NumberFormatException ignored) {}
+                ids.add(Integer.parseInt(part.trim()));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * "2014-11-05" -> "2010s", or null.
+     */
+    public static String decadeKey(String releaseDate) {
+        if (releaseDate == null || releaseDate.length() < 4) return null;
+        try {
+            int year = Integer.parseInt(releaseDate.substring(0, 4));
+            return (year / 10 * 10) + "s";
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
-    private void evaluateAvoidSets() {
-        for (Map.Entry<Integer, Float> entry : genreAffinities.entrySet()) {
-            if (entry.getValue() <= -1.5f) {
-                avoidedGenreIds.add(entry.getKey());
-            }
-        }
-        for (Map.Entry<String, Float> entry : languageAffinities.entrySet()) {
-            if (entry.getValue() <= -1.5f) {
-                avoidedLanguages.add(entry.getKey());
-            }
-        }
+    public float genreAffinity(int genreId) {
+        Float v = genreAffinities.get(genreId);
+        return v != null ? v : 0f;
     }
+
+    public float languageAffinity(String lang) {
+        if (lang == null) return 0f;
+        Float v = languageAffinities.get(lang.toLowerCase());
+        return v != null ? v : 0f;
+    }
+
+    public float decadeAffinity(String decade) {
+        if (decade == null) return 0f;
+        Float v = decadeAffinities.get(decade);
+        return v != null ? v : 0f;
+    }
+
+    // --------------------------------------------------------------- sampling
+
+    /**
+     * Genres the user likes, sampled without replacement, favouring stronger affinities.
+     */
+    public List<Integer> sampleGenres(int k) {
+        Map<Integer, Float> weights = new HashMap<>();
+        for (Map.Entry<Integer, Float> e : genreAffinities.entrySet()) {
+            float a = e.getValue();
+            if (a > 0.15f && !avoidedGenreIds.contains(e.getKey())) {
+                weights.put(e.getKey(), a * a);
+            }
+        }
+        return weightedSample(weights, k);
+    }
+
+    /**
+     * Non-English languages the user likes (English is the default pool anyway).
+     */
+    public List<String> sampleLanguages(int k) {
+        Map<String, Float> weights = new HashMap<>();
+        for (Map.Entry<String, Float> e : languageAffinities.entrySet()) {
+            float a = e.getValue();
+            if (a > 0.15f && !"en".equals(e.getKey()) && !avoidedLanguages.contains(e.getKey())) {
+                weights.put(e.getKey(), a * a);
+            }
+        }
+        return weightedSample(weights, k);
+    }
+
+    /**
+     * A genre the user has barely tried (and hasn't disliked) - for the "branch out" lane.
+     */
+    public Integer pickWildcardGenre() {
+        List<Integer> options = new ArrayList<>();
+        for (int id : Genres.ALL) {
+            if (avoidedGenreIds.contains(id)) continue;
+            Integer exposure = genreExposure.get(id);
+            int n = exposure != null ? exposure : 0;
+            Float affinity = genreAffinities.get(id);
+            if (n <= 1 && (affinity == null || affinity >= 0f)) {
+                options.add(id);
+            }
+        }
+        if (options.isEmpty()) return null;
+        return options.get(random.nextInt(options.size()));
+    }
+
+    private <K> List<K> weightedSample(Map<K, Float> weights, int k) {
+        List<K> keys = new ArrayList<>();
+        List<Float> w = new ArrayList<>();
+        for (Map.Entry<K, Float> e : weights.entrySet()) {
+            keys.add(e.getKey());
+            w.add(e.getValue());
+        }
+
+        List<K> picked = new ArrayList<>();
+        while (picked.size() < k && !keys.isEmpty()) {
+            float total = 0f;
+            for (float x : w) total += x;
+            float r = random.nextFloat() * total;
+            float running = 0f;
+            int idx = keys.size() - 1;
+            for (int i = 0; i < w.size(); i++) {
+                running += w.get(i);
+                if (r <= running) {
+                    idx = i;
+                    break;
+                }
+            }
+            picked.add(keys.remove(idx));
+            w.remove(idx);
+        }
+        return picked;
+    }
+
+    // ------------------------------------------------------- legacy accessors
 
     public void addDirectorAffinity(int directorId, String name, float weight) {
         Float current = directorAffinities.get(directorId);

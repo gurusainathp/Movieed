@@ -27,8 +27,11 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
 
     public interface OnExploreActionListener {
         void onMovieClick(TmdbMovieDto movie);
+
         void onReasonClick(RecommendedMovie recommendedMovie);
+
         void onWatchlistClick(TmdbMovieDto movie, MovieLogEntity currentLog);
+
         void onRateClick(TmdbMovieDto movie, MovieLogEntity currentLog);
     }
 
@@ -41,11 +44,13 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
     }
 
     public void setItems(List<RecommendedMovie> newItems) {
+        int oldSize = items.size();
+        boolean isAppend = newItems != null && oldSize > 0 && newItems.size() > oldSize
+                && items.get(0) == newItems.get(0) && items.get(oldSize - 1) == newItems.get(oldSize - 1);
         items.clear();
-        if (newItems != null) {
-            items.addAll(newItems);
-        }
-        notifyDataSetChanged();
+        if (newItems != null) items.addAll(newItems);
+        if (isAppend) notifyItemRangeInserted(oldSize, items.size() - oldSize);
+        else notifyDataSetChanged();
     }
 
     public void setLogsMap(Map<Long, MovieLogEntity> map) {

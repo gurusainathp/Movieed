@@ -1,26 +1,55 @@
 package com.gurusainathp.movieed.domain.recommendation;
 
+import com.gurusainathp.movieed.domain.model.RecommendedMovie.Category;
+
+import java.util.EnumMap;
+import java.util.Map;
+
+/**
+ * Every tunable number of the explore feed lives here.
+ */
 public class RecommendationConfig {
 
+    // ---- Bayesian quality (damps movies with few votes) ----
     public double globalAverageVote = 6.8;
     public double minVoteThreshold = 200.0;
 
-    public float genreAffinityWeight = 1.5f;
-    public float languageAffinityWeight = 1.0f;
-    public float directorAffinityWeight = 2.5f;
+    // ---- Final score blend (each component is roughly 0..1) ----
+    public float seedWeight = 0.40f;
+    public float tasteWeight = 0.30f;
+    public float qualityWeight = 0.30f;
+    public float avoidWeight = 0.80f;
+    public float noiseMax = 0.08f;
 
-    public float seedWeightMultiplier = 1.2f;
-    public float rankPositionBonusMax = 1.0f;
-    public float overlapBonusPerSeed = 1.5f;
+    // ---- Taste breakdown (genre/language/decade affinities are -1..1) ----
+    public float genreWeight = 0.60f;
+    public float languageWeight = 0.15f;
+    public float decadeWeight = 0.25f;
 
-    public float qualityWeight = 0.5f;
-    public float noveltyWeight = 0.3f;
-    public float avoidPenalty = -5.0f;
+    // ---- "Because you loved X" lane ----
+    public float seedHitStrength = 0.60f;
+    public int seedsPerRound = 3;
 
-    public float tieBreakerMaxNoise = 0.05f;
+    // ---- Lane mix of the feed (renormalised over lanes that have candidates) ----
+    public final Map<Category, Float> laneQuota = new EnumMap<>(Category.class);
 
-    public float personalCategoryQuota = 0.50f;
-    public float directorCategoryQuota = 0.15f;
-    public float classicCategoryQuota = 0.15f;
-    public float trendingCategoryQuota = 0.20f;
+    // ---- Diversity ----
+    public int recentWindow = 6;
+    public float sameReasonPenalty = 0.15f;
+    public float genreOverlapPenalty = 0.12f;
+
+    // ---- Paging ----
+    public int initialBatch = 24;
+    public int pageBatch = 12;
+    public int refillThreshold = 20;
+
+    public RecommendationConfig() {
+        laneQuota.put(Category.PERSONAL, 0.28f);
+        laneQuota.put(Category.GENRE, 0.18f);
+        laneQuota.put(Category.LANGUAGE, 0.10f);
+        laneQuota.put(Category.CLASSIC, 0.13f);
+        laneQuota.put(Category.TRENDING, 0.11f);
+        laneQuota.put(Category.GEM, 0.12f);
+        laneQuota.put(Category.WILDCARD, 0.08f);
+    }
 }

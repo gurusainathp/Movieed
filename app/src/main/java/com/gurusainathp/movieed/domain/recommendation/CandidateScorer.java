@@ -1,19 +1,22 @@
 package com.gurusainathp.movieed.domain.recommendation;
 
 import com.gurusainathp.movieed.data.local.entity.MovieEntity;
-import com.gurusainathp.movieed.data.remote.dto.TmdbCastDto;
-import com.gurusainathp.movieed.data.remote.dto.TmdbCrewDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
-import com.gurusainathp.movieed.domain.model.Reaction;
 import com.gurusainathp.movieed.domain.model.RecommendedMovie;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 
+/**
+ * One scoring formula for every lane:
+ * score = seedW*seed + tasteW*taste + qualityW*quality - avoidW*avoid + noise
+ * Scores are compared inside a lane only; the FeedPlanner decides the mix between lanes.
+ */
 public class CandidateScorer {
 
     private final Random random;
@@ -36,280 +39,185 @@ public class CandidateScorer {
         return config;
     }
 
-    public float calculateDampedQuality(double voteAvg, int voteCount) {
+    // ------------------------------------------------------------ components
+
+    /**
+     * Bayesian-damped rating mapped to 0..1 (5.0 -> 0, 8.5 -> 1).
+     */
+    public float quality(double voteAvg, int voteCount) {
         double m = config.minVoteThreshold;
-        double C = config.globalAverageVote;
-        return (float) ((voteCount * voteAvg + m * C) / (voteCount + m));
+        double c = config.globalAverageVote;
+        double bayes = (voteCount * voteAvg + m * c) / (voteCount + m);
+        return clamp01((float) ((bayes - 5.0) / 3.5));
     }
 
-    public float calculateTasteMatchScore(TmdbMovieDto candidate, TasteProfile profile) {
-        if (candidate == null || profile == null) return 0f;
-        float score = 0f;
+    /**
+     * -1..1: how well genres, language and decade match the user's affinities.
+     */
+    public float tasteMatch(TmdbMovieDto d, TasteProfile p) {
+        if (d == null || p == null) return 0f;
 
-        if (candidate.getGenreIds() != null) {
-            for (int genreId : candidate.getGenreIds()) {
-                Float affinity = profile.genreAffinities.get(genreId);
-                if (affinity != null) {
-                    score += affinity * config.genreAffinityWeight;
-                }
+        float genreSum = 0f;
+        int n = 0;
+        if (d.getGenreIds() != null) {
+            for (int g : d.getGenreIds()) {
+                genreSum += p.genreAffinity(g);
+                n++;
             }
         }
+        float genre = n > 0 ? genreSum / n : 0f;
+        float lang = p.languageAffinity(d.getOriginalLanguage());
+        float decade = p.decadeAffinity(TasteProfile.decadeKey(d.getReleaseDate()));
 
-        if (candidate.getOriginalLanguage() != null) {
-            Float langAffinity = profile.languageAffinities.get(candidate.getOriginalLanguage().toLowerCase());
-            if (langAffinity != null) {
-                score += langAffinity * config.languageAffinityWeight;
-            }
-        }
-
-        return score;
+        return config.genreWeight * genre + config.languageWeight * lang + config.decadeWeight * decade;
     }
 
-    public float calculateAvoidPenalty(TmdbMovieDto candidate, TasteProfile profile) {
-        if (candidate == null || profile == null) return 0f;
-        float penalty = 0f;
-
-        if (profile.avoidedMovieIds.contains((long) candidate.getId())) {
-            penalty += config.avoidPenalty;
-        }
-
-        if (candidate.getGenreIds() != null) {
-            for (int genreId : candidate.getGenreIds()) {
-                if (profile.avoidedGenreIds.contains(genreId)) {
-                    penalty += config.avoidPenalty * 0.5f;
-                }
+    /**
+     * 0..1: how strongly the user's dislikes apply to this movie.
+     */
+    public float avoidSignal(TmdbMovieDto d, TasteProfile p) {
+        if (d == null || p == null) return 0f;
+        float s = 0f;
+        if (p.avoidedMovieIds.contains((long) d.getId())) s += 1f;
+        if (d.getGenreIds() != null) {
+            for (int g : d.getGenreIds()) {
+                if (p.avoidedGenreIds.contains(g)) s += 0.5f;
             }
         }
-
-        if (candidate.getOriginalLanguage() != null) {
-            if (profile.avoidedLanguages.contains(candidate.getOriginalLanguage().toLowerCase())) {
-                penalty += config.avoidPenalty * 0.5f;
-            }
+        if (d.getOriginalLanguage() != null && p.avoidedLanguages.contains(d.getOriginalLanguage().toLowerCase(Locale.US))) {
+            s += 0.5f;
         }
-
-        return penalty;
+        return Math.min(1f, s);
     }
 
+    public float totalScore(float seedSignal, TmdbMovieDto d, TasteProfile p) {
+        float taste = tasteMatch(d, p);
+        float quality = quality(d.getVoteAverage(), d.getVoteCount());
+        float avoid = avoidSignal(d, p);
+        float noise = random.nextFloat() * config.noiseMax;
+        return config.seedWeight * seedSignal
+                + config.tasteWeight * taste
+                + config.qualityWeight * quality
+                - config.avoidWeight * avoid
+                + noise;
+    }
+
+    // ------------------------------------------------------------------ lanes
+
+    /**
+     * Scores a candidate from a non-seed lane (genre, language, classic, trending, ...).
+     */
+    public RecommendedMovie scoreStandalone(TmdbMovieDto d, TasteProfile p,
+                                            RecommendedMovie.Category category, String reason) {
+        List<String> reasons = new ArrayList<>();
+        reasons.add(reason);
+        return new RecommendedMovie(
+                d,
+                totalScore(0f, d, p),
+                reasons,
+                d.getPosterPath(),
+                category,
+                RecommendedMovie.SourceType.NONE,
+                -1,
+                null
+        );
+    }
+
+    /**
+     * "Because you loved X" lane. A movie recommended by several seeds gets a noisy-OR
+     * seed signal, so overlap helps without any single seed dominating.
+     */
     public List<RecommendedMovie> aggregateMultiSeedRecommendations(
-            Map<MovieEntity, List<TmdbMovieDto>> seedToRecommendationsMap,
+            Map<MovieEntity, List<TmdbMovieDto>> seedToRecommendations,
             TasteProfile profile) {
 
-        if (seedToRecommendationsMap == null || seedToRecommendationsMap.isEmpty()) {
-            return new ArrayList<>();
-        }
+        List<RecommendedMovie> scored = new ArrayList<>();
+        if (seedToRecommendations == null || seedToRecommendations.isEmpty()) return scored;
 
-        Map<Integer, MultiSeedRecord> candidateMap = new HashMap<>();
-
-        for (Map.Entry<MovieEntity, List<TmdbMovieDto>> entry : seedToRecommendationsMap.entrySet()) {
-            MovieEntity seedMovie = entry.getKey();
+        Map<Integer, SeedRecord> records = new LinkedHashMap<>();
+        for (Map.Entry<MovieEntity, List<TmdbMovieDto>> entry : seedToRecommendations.entrySet()) {
             List<TmdbMovieDto> candidates = entry.getValue();
-
             if (candidates == null) continue;
-
             for (int rank = 0; rank < candidates.size(); rank++) {
-                TmdbMovieDto candidate = candidates.get(rank);
-                if (candidate == null) continue;
-
-                if (profile != null && profile.loggedMovieIds.contains((long) candidate.getId())) {
+                TmdbMovieDto dto = candidates.get(rank);
+                if (dto == null) continue;
+                if (profile != null && profile.loggedMovieIds.contains((long) dto.getId()))
                     continue;
+                SeedRecord rec = records.get(dto.getId());
+                if (rec == null) {
+                    rec = new SeedRecord(dto);
+                    records.put(dto.getId(), rec);
                 }
-
-                MultiSeedRecord record = candidateMap.get(candidate.getId());
-                if (record == null) {
-                    record = new MultiSeedRecord(candidate);
-                    candidateMap.put(candidate.getId(), record);
-                }
-
-                record.addSeedMatch(seedMovie, rank);
+                rec.ranks.put(entry.getKey(), rank);
             }
         }
 
-        List<RecommendedMovie> scoredList = new ArrayList<>();
-
-        for (MultiSeedRecord record : candidateMap.values()) {
-            float dampedQuality = calculateDampedQuality(record.dto.getVoteAverage(), record.dto.getVoteCount());
-            float tasteScore = calculateTasteMatchScore(record.dto, profile);
-            float avoidPenalty = calculateAvoidPenalty(record.dto, profile);
-
-            float seedSignal = 0f;
-            for (Map.Entry<MovieEntity, Integer> seedEntry : record.seedRanks.entrySet()) {
-                MovieEntity seed = seedEntry.getKey();
-                int rank = seedEntry.getValue();
-
-                float reactionWeight = 3.0f; // default Love weight
-                if (profile != null) {
-                    for (MovieEntity loved : profile.lovedMovies) {
-                        if (loved.getTmdbId() == seed.getTmdbId()) {
-                            reactionWeight = 3.0f;
-                            break;
-                        }
-                    }
-                    for (MovieEntity liked : profile.likedMovies) {
-                        if (liked.getTmdbId() == seed.getTmdbId()) {
-                            reactionWeight = 1.5f;
-                            break;
-                        }
-                    }
-                }
-
-                float rankBonus = Math.max(0f, (20f - rank) / 20f) * config.rankPositionBonusMax;
-                seedSignal += (reactionWeight * config.seedWeightMultiplier) + rankBonus;
+        for (SeedRecord rec : records.values()) {
+            float miss = 1f;
+            for (Map.Entry<MovieEntity, Integer> e : rec.ranks.entrySet()) {
+                float rankFactor = 1f - Math.min(e.getValue(), 19) / 20f * 0.5f;   // rank 0 -> 1.0, 19 -> ~0.52
+                miss *= 1f - config.seedHitStrength * seedWeight(profile, e.getKey()) * rankFactor;
             }
+            float seedSignal = 1f - miss;
 
-            int matchCount = record.matchingSeeds.size();
-            if (matchCount > 1) {
-                seedSignal += (matchCount - 1) * config.overlapBonusPerSeed;
-            }
+            final TasteProfile fp = profile;
+            List<MovieEntity> seeds = new ArrayList<>(rec.ranks.keySet());
+            Collections.sort(seeds, (a, b) -> Float.compare(seedWeight(fp, b), seedWeight(fp, a)));
 
-            float noise = random.nextFloat() * config.tieBreakerMaxNoise;
-            float totalScore = tasteScore + seedSignal + (dampedQuality * config.qualityWeight) + avoidPenalty + noise;
+            MovieEntity primary = seeds.get(0);
+            List<String> reasons = new ArrayList<>();
+            reasons.add(seedReason(seeds, profile));
 
-            List<String> reasons = generateSeedReasons(record.matchingSeeds, profile);
-            String primaryPoster = !record.matchingSeeds.isEmpty() ? record.matchingSeeds.get(0).getPosterPath() : null;
-
-            if (record.dto.getVoteAverage() >= 7.8) {
-                reasons.add("Critically acclaimed (" + String.format(java.util.Locale.US, "%.1f", record.dto.getVoteAverage()) + "★)");
-            }
-
-            RecommendedMovie rm = new RecommendedMovie(
-                    record.dto,
-                    totalScore,
+            scored.add(new RecommendedMovie(
+                    rec.dto,
+                    totalScore(seedSignal, rec.dto, profile),
                     reasons,
-                    primaryPoster,
+                    primary.getPosterPath(),
                     RecommendedMovie.Category.PERSONAL,
                     RecommendedMovie.SourceType.MOVIE,
-                    !record.matchingSeeds.isEmpty() ? record.matchingSeeds.get(0).getTmdbId() : record.dto.getId(),
-                    !record.matchingSeeds.isEmpty() ? record.matchingSeeds.get(0).getTitle() : record.dto.getTitle()
-            );
-            scoredList.add(rm);
-        }
-
-        Collections.sort(scoredList, (a, b) -> Float.compare(b.getScore(), a.getScore()));
-        return scoredList;
-    }
-
-    public List<String> generateSeedReasons(List<MovieEntity> seeds, TasteProfile profile) {
-        List<String> reasons = new ArrayList<>();
-        if (seeds == null || seeds.isEmpty()) {
-            reasons.add("Recommended for you");
-            return reasons;
-        }
-
-        List<MovieEntity> lovedInSeeds = new ArrayList<>();
-        List<MovieEntity> likedInSeeds = new ArrayList<>();
-
-        for (MovieEntity seed : seeds) {
-            boolean isLove = false;
-            if (profile != null) {
-                for (MovieEntity loved : profile.lovedMovies) {
-                    if (loved.getTmdbId() == seed.getTmdbId()) {
-                        lovedInSeeds.add(seed);
-                        isLove = true;
-                        break;
-                    }
-                }
-            }
-            if (!isLove) {
-                likedInSeeds.add(seed);
-            }
-        }
-
-        if (!lovedInSeeds.isEmpty()) {
-            if (lovedInSeeds.size() >= 2) {
-                reasons.add("Because you loved " + lovedInSeeds.get(0).getTitle() + " and " + lovedInSeeds.get(1).getTitle());
-            } else {
-                reasons.add("Because you loved " + lovedInSeeds.get(0).getTitle());
-            }
-        } else if (!likedInSeeds.isEmpty()) {
-            if (likedInSeeds.size() >= 2) {
-                reasons.add("Because you liked " + likedInSeeds.get(0).getTitle() + " and " + likedInSeeds.get(1).getTitle());
-            } else {
-                reasons.add("Because you liked " + likedInSeeds.get(0).getTitle());
-            }
-        } else {
-            reasons.add("Because you loved " + seeds.get(0).getTitle());
-        }
-
-        return reasons;
-    }
-
-    public List<RecommendedMovie> rankCandidateMovies(
-            List<TmdbMovieDto> candidates,
-            TasteProfile profile,
-            String sourceMovieTitle,
-            String sourcePosterPath,
-            List<TmdbCastDto> sourceCast,
-            List<TmdbCrewDto> sourceCrew) {
-
-        if (candidates == null || candidates.isEmpty()) {
-            return new ArrayList<>();
-        }
-
-        List<RecommendedMovie> scoredList = new ArrayList<>();
-
-        for (TmdbMovieDto candidate : candidates) {
-            if (candidate == null) continue;
-
-            if (profile != null && profile.loggedMovieIds.contains((long) candidate.getId())) {
-                continue;
-            }
-
-            float dampedQuality = calculateDampedQuality(candidate.getVoteAverage(), candidate.getVoteCount());
-            float tasteScore = calculateTasteMatchScore(candidate, profile);
-            float avoidPenalty = calculateAvoidPenalty(candidate, profile);
-            float noise = random.nextFloat() * config.tieBreakerMaxNoise;
-
-            float score = tasteScore + (dampedQuality * config.qualityWeight) + avoidPenalty + noise;
-            List<String> reasons = new ArrayList<>();
-            String reasonPoster = null;
-
-            if (sourceMovieTitle != null && !sourceMovieTitle.isEmpty()) {
-                reasons.add("Because you loved " + sourceMovieTitle);
-                reasonPoster = sourcePosterPath;
-                score += 3.0f;
-            }
-
-            if (candidate.getVoteAverage() >= 7.8) {
-                score += 1.8f;
-                reasons.add("Critically acclaimed (" + String.format(java.util.Locale.US, "%.1f", candidate.getVoteAverage()) + "★)");
-            }
-
-            if (reasons.isEmpty()) {
-                reasons.add("Trending pick for you");
-            }
-
-            scoredList.add(new RecommendedMovie(
-                    candidate,
-                    score,
-                    reasons,
-                    reasonPoster,
-                    RecommendedMovie.Category.PERSONAL,
-                    RecommendedMovie.SourceType.NONE,
-                    -1,
-                    null
+                    primary.getTmdbId(),
+                    primary.getTitle()
             ));
         }
 
-        Collections.sort(scoredList, (a, b) -> Float.compare(b.getScore(), a.getScore()));
-        return scoredList;
+        Collections.sort(scored, (a, b) -> Float.compare(b.getScore(), a.getScore()));
+        return scored;
     }
 
-    private static class MultiSeedRecord {
-        final TmdbMovieDto dto;
-        final List<MovieEntity> matchingSeeds = new ArrayList<>();
-        final Map<MovieEntity, Integer> seedRanks = new HashMap<>();
+    private float seedWeight(TasteProfile p, MovieEntity seed) {
+        if (p == null) return 0.5f;
+        Float w = p.seedWeights.get(seed.getTmdbId());
+        return w != null ? w : 0.5f;
+    }
 
-        MultiSeedRecord(TmdbMovieDto dto) {
-            this.dto = dto;
+    private String verb(MovieEntity seed, TasteProfile p) {
+        return p != null && p.lovedIds.contains(seed.getTmdbId()) ? "loved" : "liked";
+    }
+
+    private String seedReason(List<MovieEntity> seeds, TasteProfile p) {
+        MovieEntity a = seeds.get(0);
+        if (seeds.size() == 1) {
+            return "Because you " + verb(a, p) + " " + a.getTitle();
         }
+        MovieEntity b = seeds.get(1);
+        String va = verb(a, p);
+        String vb = verb(b, p);
+        if (va.equals(vb)) {
+            return "Because you " + va + " " + a.getTitle() + " and " + b.getTitle();
+        }
+        return "Because you " + va + " " + a.getTitle() + " and " + vb + " " + b.getTitle();
+    }
 
-        void addSeedMatch(MovieEntity seed, int rank) {
-            if (seed != null) {
-                if (!matchingSeeds.contains(seed)) {
-                    matchingSeeds.add(seed);
-                }
-                seedRanks.put(seed, rank);
-            }
+    private static float clamp01(float v) {
+        return Math.max(0f, Math.min(1f, v));
+    }
+
+    private static class SeedRecord {
+        final TmdbMovieDto dto;
+        final Map<MovieEntity, Integer> ranks = new LinkedHashMap<>();
+
+        SeedRecord(TmdbMovieDto dto) {
+            this.dto = dto;
         }
     }
 }

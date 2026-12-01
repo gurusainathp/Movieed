@@ -55,19 +55,9 @@ public class ExploreFragment extends Fragment implements ExploreAdapter.OnExplor
         viewPager.setAdapter(adapter);
 
         viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
-            private int pagesViewedSinceLastReset = 0;
-            private int targetResetThreshold = 10 + new java.util.Random().nextInt(6);
-
             @Override
             public void onPageSelected(int position) {
-                super.onPageSelected(position);
-                pagesViewedSinceLastReset++;
-
-                if (pagesViewedSinceLastReset >= targetResetThreshold) {
-                    pagesViewedSinceLastReset = 0;
-                    targetResetThreshold = 10 + new java.util.Random().nextInt(6);
-                    viewModel.loadExploreMovies(cachedUserLogs, true);
-                } else if (position >= adapter.getItemCount() - 5 && adapter.getItemCount() > 0) {
+                if (adapter.getItemCount() > 0 && position >= adapter.getItemCount() - 6) {
                     viewModel.loadNextPage(cachedUserLogs);
                 }
             }

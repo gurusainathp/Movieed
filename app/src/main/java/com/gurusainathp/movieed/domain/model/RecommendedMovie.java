@@ -7,12 +7,7 @@ import java.util.List;
 
 public class RecommendedMovie {
 
-    public enum Category {
-        PERSONAL,
-        DIRECTOR,
-        CLASSIC,
-        TRENDING
-    }
+    public enum Category {PERSONAL, GENRE, LANGUAGE, CLASSIC, TRENDING, GEM, WILDCARD, DIRECTOR}
 
     public enum SourceType {
         NONE,

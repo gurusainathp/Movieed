@@ -3,10 +3,13 @@ package com.gurusainathp.movieed.domain.recommendation;
 import com.gurusainathp.movieed.data.local.entity.MovieEntity;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
+/**
+ * Picks which loved/liked movies drive the "Because you loved X" lane.
+ */
 public class SeedSampler {
 
     private final Random random;
@@ -19,39 +22,47 @@ public class SeedSampler {
         this.random = random != null ? random : new Random();
     }
 
-    public List<MovieEntity> sampleMovieSeeds(TasteProfile profile, int minSeeds, int maxSeeds) {
-        if (profile == null) return new ArrayList<>();
+    /**
+     * Weighted sampling without replacement (loves and recent movies are likelier than likes
+     * and old ones). Seeds in {@code exclude} are skipped so each refill round uses different
+     * ones; when every seed has been used, {@code exclude} is cleared and the cycle restarts.
+     */
+    public List<MovieEntity> sampleMovieSeeds(TasteProfile profile, int count, Set<Integer> exclude) {
+        List<MovieEntity> result = new ArrayList<>();
+        if (profile == null || profile.positiveSeeds.isEmpty() || count <= 0) return result;
 
-        List<MovieEntity> pool = new ArrayList<>(profile.lovedMovies);
+        List<MovieEntity> pool = new ArrayList<>();
+        for (MovieEntity m : profile.positiveSeeds) {
+            if (exclude == null || !exclude.contains(m.getTmdbId())) {
+                pool.add(m);
+            }
+        }
         if (pool.isEmpty()) {
-            pool.addAll(profile.likedMovies);
+            if (exclude != null) exclude.clear();
+            pool.addAll(profile.positiveSeeds);
         }
 
-        if (pool.isEmpty()) {
-            return new ArrayList<>();
+        int target = Math.min(count, pool.size());
+        while (result.size() < target) {
+            float[] weights = new float[pool.size()];
+            float total = 0f;
+            for (int i = 0; i < pool.size(); i++) {
+                Float w = profile.seedWeights.get(pool.get(i).getTmdbId());
+                weights[i] = w != null ? w : 0.5f;
+                total += weights[i];
+            }
+            float r = random.nextFloat() * total;
+            float running = 0f;
+            int idx = pool.size() - 1;
+            for (int i = 0; i < weights.length; i++) {
+                running += weights[i];
+                if (r <= running) {
+                    idx = i;
+                    break;
+                }
+            }
+            result.add(pool.remove(idx));
         }
-
-        int countRange = Math.max(1, maxSeeds - minSeeds + 1);
-        int targetCount = Math.min(pool.size(), minSeeds + random.nextInt(countRange));
-        Collections.shuffle(pool, random);
-        return new ArrayList<>(pool.subList(0, targetCount));
-    }
-
-    public List<MovieEntity> sampleDirectorSourceMovies(TasteProfile profile, int minDirectors, int maxDirectors) {
-        if (profile == null) return new ArrayList<>();
-
-        List<MovieEntity> pool = new ArrayList<>(profile.lovedMovies);
-        if (pool.isEmpty()) {
-            pool.addAll(profile.likedMovies);
-        }
-
-        if (pool.isEmpty()) {
-            return new ArrayList<>();
-        }
-
-        int countRange = Math.max(1, maxDirectors - minDirectors + 1);
-        int targetCount = Math.min(pool.size(), minDirectors + random.nextInt(countRange));
-        Collections.shuffle(pool, random);
-        return new ArrayList<>(pool.subList(0, targetCount));
+        return result;
     }
 }
