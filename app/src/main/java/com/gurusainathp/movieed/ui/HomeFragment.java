@@ -202,13 +202,12 @@ public class HomeFragment extends Fragment {
         // User's recent logs (different item layout, so it does not use the shared pool)
         recentLogAdapter = new HomeRecentLogAdapter(item -> {
             if (item != null && item.movie != null) {
-                // TODO: if your logged entity stores the media type, pass it as the 5th argument
-                // (like openMovieDetails does) so logged TV shows open as TV, not as movies.
                 MovieDetailsActivity.launch(
                         requireContext(),
                         item.movie.getTmdbId(),
                         item.movie.getTitle(),
-                        item.movie.getPosterPath()
+                        item.movie.getPosterPath(),
+                        item.movie.isTv()
                 );
             }
         });
