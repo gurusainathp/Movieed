@@ -150,6 +150,10 @@ public class TmdbMovieDto {
         return knownFor;
     }
 
+    public int getNumberOfEpisodes() {
+        return numberOfEpisodes;
+    }
+
     public int getRuntime() {
         if (runtime > 0) {
             return runtime;

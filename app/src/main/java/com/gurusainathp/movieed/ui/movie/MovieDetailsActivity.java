@@ -66,6 +66,7 @@ public class MovieDetailsActivity extends AppCompatActivity {
     private GenreBadgeAdapter genreAdapter;
 
     private TextView tvStatRuntime;
+    private TextView tvLabelRuntime;
     private TextView tvStatRatingStat;
     private TextView tvStatVotes;
 
@@ -120,6 +121,7 @@ public class MovieDetailsActivity extends AppCompatActivity {
         cgGenres = findViewById(R.id.cg_movie_genres);
 
         tvStatRuntime = findViewById(R.id.tv_stat_runtime);
+        tvLabelRuntime = findViewById(R.id.tv_label_runtime);
         tvStatRatingStat = findViewById(R.id.tv_stat_rating);
         tvStatVotes = findViewById(R.id.tv_stat_votes);
 
@@ -207,13 +209,24 @@ public class MovieDetailsActivity extends AppCompatActivity {
                 double voteAvg = dto.getVoteAverage();
 
                 if (tvStatRuntime != null) {
-                    int runtime = dto.getRuntime();
-                    if (runtime > 0) {
-                        int hrs = runtime / 60;
-                        int mins = runtime % 60;
-                        tvStatRuntime.setText(hrs > 0 ? (hrs + "h " + mins + "m") : (mins + "m"));
+                    if (isTv) {
+                        if (tvLabelRuntime != null) tvLabelRuntime.setText("EPISODES");
+                        int episodes = dto.getNumberOfEpisodes();
+                        if (episodes > 0) {
+                            tvStatRuntime.setText(String.valueOf(episodes));
+                        } else {
+                            tvStatRuntime.setText("—");
+                        }
                     } else {
-                        tvStatRuntime.setText("—");
+                        if (tvLabelRuntime != null) tvLabelRuntime.setText("RUNTIME");
+                        int runtime = dto.getRuntime();
+                        if (runtime > 0) {
+                            int hrs = runtime / 60;
+                            int mins = runtime % 60;
+                            tvStatRuntime.setText(hrs > 0 ? (hrs + "h " + mins + "m") : (mins + "m"));
+                        } else {
+                            tvStatRuntime.setText("—");
+                        }
                     }
                 }
                 if (tvStatRatingStat != null) {
