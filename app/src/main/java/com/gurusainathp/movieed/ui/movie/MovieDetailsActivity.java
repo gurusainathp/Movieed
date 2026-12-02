@@ -57,6 +57,7 @@ public class MovieDetailsActivity extends AppCompatActivity {
     private ImageView ivBackdrop;
     private ImageView ivPoster;
     private TextView tvTypeBadge;
+    private TextView tvStatusBadge;
     private TextView tvTitle;
     private TextView tvYear;
     private TextView tvOverview;
@@ -101,6 +102,7 @@ public class MovieDetailsActivity extends AppCompatActivity {
         ivBackdrop = findViewById(R.id.iv_backdrop);
         ivPoster = findViewById(R.id.iv_details_poster);
         tvTypeBadge = findViewById(R.id.tv_details_type_badge);
+        tvStatusBadge = findViewById(R.id.tv_details_status_badge);
         tvTitle = findViewById(R.id.tv_details_title);
         tvYear = findViewById(R.id.tv_details_year);
         tvOverview = findViewById(R.id.tv_details_overview);
@@ -189,6 +191,8 @@ public class MovieDetailsActivity extends AppCompatActivity {
                 if (tvTypeBadge != null) {
                     tvTypeBadge.setText(isTv ? "Series" : "Movie");
                 }
+
+                updateStatusBadge(dto.getStatus());
 
                 String releaseDate = dto.getReleaseDate();
                 if (releaseDate != null && releaseDate.length() >= 4) {
@@ -336,6 +340,40 @@ public class MovieDetailsActivity extends AppCompatActivity {
                 Toast.makeText(this, error, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void updateStatusBadge(String rawStatus) {
+        if (tvStatusBadge == null) return;
+
+        if (rawStatus == null || rawStatus.trim().isEmpty() || !isTv) {
+            tvStatusBadge.setVisibility(View.GONE);
+            return;
+        }
+
+        String status = rawStatus.trim().toLowerCase();
+        String label;
+        int textColor;
+
+        if (status.contains("ended")) {
+            label = "COMPLETED";
+            textColor = ContextCompat.getColor(this, R.color.movieed_status_completed);
+        } else if (status.contains("cancel")) {
+            label = "CANCELLED";
+            textColor = ContextCompat.getColor(this, R.color.movieed_status_cancelled);
+        } else if (status.contains("returning") || status.contains("airing") || status.contains("ongoing")) {
+            label = "AIRING";
+            textColor = ContextCompat.getColor(this, R.color.movieed_status_airing);
+        } else if (status.contains("production") || status.contains("pilot") || status.contains("plan")) {
+            label = "IN PRODUCTION";
+            textColor = ContextCompat.getColor(this, R.color.movieed_status_production);
+        } else {
+            label = rawStatus.toUpperCase();
+            textColor = ContextCompat.getColor(this, R.color.movieed_text_secondary);
+        }
+
+        tvStatusBadge.setText(label);
+        tvStatusBadge.setTextColor(textColor);
+        tvStatusBadge.setVisibility(View.VISIBLE);
     }
 
     private String formatVoteCount(int count) {

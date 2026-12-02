@@ -66,6 +66,9 @@ public class TmdbMovieDto {
     @SerializedName("known_for")
     private List<TmdbMovieDto> knownFor;
 
+    @SerializedName("status")
+    private String status;
+
     public TmdbMovieDto() {
     }
 
@@ -148,6 +151,10 @@ public class TmdbMovieDto {
 
     public List<TmdbMovieDto> getKnownFor() {
         return knownFor;
+    }
+
+    public String getStatus() {
+        return status;
     }
 
     public int getNumberOfEpisodes() {

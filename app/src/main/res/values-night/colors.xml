@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Core dark backgrounds -->
+    <color name="movieed_background">#202522</color>
+    <color name="movieed_surface">#292F2B</color>
+    <color name="movieed_surface_elevated">#343B35</color>
+
+    <!-- Dark Text -->
+    <color name="movieed_text_primary">#EAE8DF</color>
+    <color name="movieed_text_secondary">#A9AEA3</color>
+
+    <!-- Dark Brand accents -->
+    <color name="movieed_primary">#A5B397</color>
+    <color name="movieed_primary_dark">#68785F</color>
+    <color name="movieed_accent">#D1B88C</color>
+
+    <!-- Dark Utility -->
+    <color name="movieed_border">#414941</color>
+    <color name="movieed_error">#CF7777</color>
+
+    <!-- Original Android defaults -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Bubble palette: muted dark tones -->
+    <color name="movieed_bubble_clay">#C98B6B</color>
+    <color name="movieed_bubble_slate">#8FA6BF</color>
+    <color name="movieed_bubble_mauve">#B494AA</color>
+    <color name="movieed_bubble_glass">#7FADA3</color>
+
+    <!-- Poster scrim -->
+    <color name="movieed_scrim_clear">#00202522</color>
+    <color name="movieed_scrim_soft">#26202522</color>
+    <color name="movieed_scrim_strong">#E6202522</color>
+    <color name="movieed_search_scrim">#CC202522</color>
+
+    <!-- Catchy status pill colors (Dark Mode) -->
+    <color name="movieed_status_completed">#81C784</color>
+    <color name="movieed_status_airing">#FFB74D</color>
+    <color name="movieed_status_cancelled">#E57373</color>
+    <color name="movieed_status_production">#64B5F6</color>
+</resources>

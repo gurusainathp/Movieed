@@ -50,19 +50,44 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/tv_details_type_badge"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_unselected_filter"
-                        android:letterSpacing="0.1"
-                        android:paddingHorizontal="8dp"
-                        android:paddingVertical="4dp"
-                        android:textAllCaps="true"
-                        android:textColor="@color/movieed_primary"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        tools:text="MOVIE" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_details_type_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_unselected_filter"
+                            android:letterSpacing="0.1"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp"
+                            android:textAllCaps="true"
+                            android:textColor="@color/movieed_primary"
+                            android:textSize="10sp"
+                            android:textStyle="bold"
+                            tools:text="SERIES" />
+
+                        <TextView
+                            android:id="@+id/tv_details_status_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_unselected_filter"
+                            android:letterSpacing="0.1"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp"
+                            android:textAllCaps="true"
+                            android:textColor="@color/movieed_primary"
+                            android:textSize="10sp"
+                            android:textStyle="bold"
+                            android:visibility="gone"
+                            tools:text="COMPLETED"
+                            tools:visibility="visible" />
+
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/tv_details_title"
