@@ -19,6 +19,7 @@ public class MovieRepository {
 
     private final MovieDao movieDao;
     private final MovieLogDao movieLogDao;
+    private final CreditsRepository creditsRepository;
     private final LiveData<List<MovieEntity>> allMovies;
     private final LiveData<List<MovieLogEntity>> allLogs;
     private final LiveData<List<MovieLogWithDetails>> allLogsWithDetails;
@@ -28,6 +29,7 @@ public class MovieRepository {
         AppDatabase database = AppDatabase.getInstance(application);
         movieDao = database.movieDao();
         movieLogDao = database.movieLogDao();
+        creditsRepository = CreditsRepository.getInstance(application);
         allMovies = movieDao.getAllMovies();
         allLogs = movieLogDao.getAllLogs();
         allLogsWithDetails = movieLogDao.getAllLogsWithDetails();
@@ -111,6 +113,11 @@ public class MovieRepository {
                     );
                     movieLogDao.insert(newLog);
                 }
+            }
+
+            // Store this title's cast/crew once, so Profile and the recommender can use it.
+            if (reaction != null) {
+                creditsRepository.ensureCredits(movie.getTmdbId(), movie.isTv());
             }
         });
     }

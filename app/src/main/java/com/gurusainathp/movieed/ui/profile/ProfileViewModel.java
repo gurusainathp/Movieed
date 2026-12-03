@@ -1,18 +1,19 @@
 package com.gurusainathp.movieed.ui.profile;
 
 import android.app.Application;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Observer;
 
-import com.gurusainathp.movieed.BuildConfig;
+import com.gurusainathp.movieed.data.local.entity.MovieCreditEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
-import com.gurusainathp.movieed.data.remote.api.TmdbClient;
 import com.gurusainathp.movieed.data.remote.dto.TmdbCastDto;
-import com.gurusainathp.movieed.data.remote.dto.TmdbCreditsResponseDto;
-import com.gurusainathp.movieed.data.remote.dto.TmdbCrewDto;
+import com.gurusainathp.movieed.data.repository.CreditsRepository;
 import com.gurusainathp.movieed.data.repository.MovieRepository;
 import com.gurusainathp.movieed.domain.model.Movie;
 import com.gurusainathp.movieed.domain.util.GenreMapper;
@@ -24,14 +25,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
 
 public class ProfileViewModel extends AndroidViewModel {
+
+    private static final long RECOMPUTE_DEBOUNCE_MS = 200L;
+    private static final String NO_DATA = "Log a few more films";
 
     public static class GenreStat {
         public final String name;
@@ -62,10 +60,10 @@ public class ProfileViewModel extends AndroidViewModel {
             this.inWatchlistCount = inWatchlistCount;
             this.watchedCount = watchedCount;
             this.reactionCounts = reactionCounts;
-            this.favActor = (favActor != null && !favActor.isEmpty()) ? favActor : "Log a few more films";
-            this.favActress = (favActress != null && !favActress.isEmpty()) ? favActress : "Log a few more films";
-            this.favDirector = (favDirector != null && !favDirector.isEmpty()) ? favDirector : "Log a few more films";
-            this.favComposer = (favComposer != null && !favComposer.isEmpty()) ? favComposer : "Log a few more films";
+            this.favActor = (favActor != null && !favActor.isEmpty()) ? favActor : NO_DATA;
+            this.favActress = (favActress != null && !favActress.isEmpty()) ? favActress : NO_DATA;
+            this.favDirector = (favDirector != null && !favDirector.isEmpty()) ? favDirector : NO_DATA;
+            this.favComposer = (favComposer != null && !favComposer.isEmpty()) ? favComposer : NO_DATA;
         }
 
         public String getFormattedWatchTime() {
@@ -107,7 +105,34 @@ public class ProfileViewModel extends AndroidViewModel {
         }
     }
 
+    /**
+     * Everything evaluateFavoritePeople needs from the latest log emission.
+     */
+    private static class StatsSnapshot {
+        final List<MovieLogWithDetails> watchedLogs;
+        final double userMeanMu;
+        final int totalLoggedFilms;
+        final int hours;
+        final int inWatchlistCount;
+        final int watchedCount;
+        final Map<String, Integer> reactionCounts;
+
+        StatsSnapshot(List<MovieLogWithDetails> watchedLogs, double userMeanMu, int totalLoggedFilms,
+                      int hours, int inWatchlistCount, int watchedCount, Map<String, Integer> reactionCounts) {
+            this.watchedLogs = watchedLogs;
+            this.userMeanMu = userMeanMu;
+            this.totalLoggedFilms = totalLoggedFilms;
+            this.hours = hours;
+            this.inWatchlistCount = inWatchlistCount;
+            this.watchedCount = watchedCount;
+            this.reactionCounts = reactionCounts;
+        }
+    }
+
     private final MovieRepository repository;
+    private final CreditsRepository creditsRepository;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
     private final MutableLiveData<ProfileStats> profileStats = new MutableLiveData<>();
 
     private final MutableLiveData<List<TmdbCastDto>> actorListLiveData = new MutableLiveData<>(new ArrayList<>());
@@ -120,28 +145,52 @@ public class ProfileViewModel extends AndroidViewModel {
     private final MutableLiveData<List<GenreStat>> topGenresLiveData = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<String> memberSinceLiveData = new MutableLiveData<>("Member recently");
 
-    private final Map<Integer, TmdbCreditsResponseDto> creditsCache = new ConcurrentHashMap<>();
+    private StatsSnapshot snapshot;
+    private List<MovieCreditEntity> latestCredits;
+
+    private final Runnable recomputeFavorites = new Runnable() {
+        @Override
+        public void run() {
+            if (snapshot != null && latestCredits != null) {
+                evaluateFavoritePeople(snapshot, latestCredits);
+            }
+        }
+    };
+
+    private final Observer<List<MovieLogWithDetails>> logsObserver = logs -> {
+        if (logs == null || logs.isEmpty()) {
+            snapshot = null;
+            profileStats.setValue(new ProfileStats(0, 0, 0, 0, new HashMap<>(), null, null, null, null));
+            clearPeopleLists();
+            topDecadeLiveData.setValue("2020s");
+            topDecadeMoviesLiveData.setValue(new ArrayList<>());
+            topGenresLiveData.setValue(new ArrayList<>());
+            memberSinceLiveData.setValue("Member recently");
+            return;
+        }
+        computeProfileStats(logs);
+    };
+
+    private final Observer<List<MovieCreditEntity>> creditsObserver = credits -> {
+        latestCredits = credits;
+        scheduleFavoritesRecompute();
+    };
 
     public ProfileViewModel(@NonNull Application application) {
         super(application);
         repository = new MovieRepository(application);
+        creditsRepository = CreditsRepository.getInstance(application);
 
-        repository.getAllLogsWithDetails().observeForever(logs -> {
-            if (logs == null || logs.isEmpty()) {
-                profileStats.setValue(new ProfileStats(0, 0, 0, 0, new HashMap<>(), null, null, null, null));
-                actorListLiveData.setValue(new ArrayList<>());
-                actressListLiveData.setValue(new ArrayList<>());
-                directorListLiveData.setValue(new ArrayList<>());
-                composerListLiveData.setValue(new ArrayList<>());
-                topDecadeLiveData.setValue("2020s");
-                topDecadeMoviesLiveData.setValue(new ArrayList<>());
-                topGenresLiveData.setValue(new ArrayList<>());
-                memberSinceLiveData.setValue("Member recently");
-                return;
-            }
+        repository.getAllLogsWithDetails().observeForever(logsObserver);
+        creditsRepository.getAllCredits().observeForever(creditsObserver);
+    }
 
-            computeProfileStatsWithCredits(logs);
-        });
+    @Override
+    protected void onCleared() {
+        super.onCleared();
+        repository.getAllLogsWithDetails().removeObserver(logsObserver);
+        creditsRepository.getAllCredits().removeObserver(creditsObserver);
+        mainHandler.removeCallbacks(recomputeFavorites);
     }
 
     public LiveData<ProfileStats> getProfileStats() {
@@ -198,7 +247,21 @@ public class ProfileViewModel extends AndroidViewModel {
         }
     }
 
-    private void computeProfileStatsWithCredits(List<MovieLogWithDetails> logs) {
+    private void clearPeopleLists() {
+        actorListLiveData.setValue(new ArrayList<>());
+        actressListLiveData.setValue(new ArrayList<>());
+        directorListLiveData.setValue(new ArrayList<>());
+        composerListLiveData.setValue(new ArrayList<>());
+    }
+
+    private void scheduleFavoritesRecompute() {
+        mainHandler.removeCallbacks(recomputeFavorites);
+        mainHandler.postDelayed(recomputeFavorites, RECOMPUTE_DEBOUNCE_MS);
+    }
+
+    // ------------------------------------------------------------------ stats
+
+    private void computeProfileStats(List<MovieLogWithDetails> logs) {
         long minCreatedAt = Long.MAX_VALUE;
         for (MovieLogWithDetails item : logs) {
             if (item.log != null) {
@@ -265,48 +328,31 @@ public class ProfileViewModel extends AndroidViewModel {
         double userMeanMu = watchedCount > 0 ? (totalVibeWeightSum / watchedCount) : 0.7;
 
         if (watchedLogs.isEmpty()) {
+            snapshot = null;
             profileStats.setValue(new ProfileStats(totalLoggedFilms, hours, inWatchlistCount, watchedCount, reactionCounts, null, null, null, null));
+            clearPeopleLists();
             return;
         }
 
-        // Compute Decade Stats & Top Genres (only watched movies and shows, excluding watchlist)
+        // Decades and genres only need the logs (no network).
         computeDecadeStats(watchedLogs);
         computeTopGenres(watchedLogs);
 
-        // Fetch credits for all watched movies asynchronously, then calculate favorites
-        AtomicInteger pendingCalls = new AtomicInteger(watchedLogs.size());
+        snapshot = new StatsSnapshot(watchedLogs, userMeanMu, totalLoggedFilms, hours,
+                inWatchlistCount, watchedCount, reactionCounts);
 
-        final int finalInWatchlistCount = inWatchlistCount;
-        final int finalWatchedCount = watchedCount;
+        // Publish the numbers immediately; favourite people are filled in from stored credits.
+        ProfileStats previous = profileStats.getValue();
+        profileStats.setValue(new ProfileStats(
+                totalLoggedFilms, hours, inWatchlistCount, watchedCount, reactionCounts,
+                previous != null ? previous.favActor : null,
+                previous != null ? previous.favActress : null,
+                previous != null ? previous.favDirector : null,
+                previous != null ? previous.favComposer : null));
 
-        for (MovieLogWithDetails item : watchedLogs) {
-            int movieId = (int) item.log.getMovieId();
-            if (creditsCache.containsKey(movieId)) {
-                if (pendingCalls.decrementAndGet() == 0) {
-                    evaluateFavoritePeople(watchedLogs, userMeanMu, totalLoggedFilms, hours, finalInWatchlistCount, finalWatchedCount, reactionCounts);
-                }
-            } else {
-                TmdbClient.getApiService().getMovieCredits(movieId, BuildConfig.TMDB_API_KEY)
-                        .enqueue(new Callback<TmdbCreditsResponseDto>() {
-                            @Override
-                            public void onResponse(@NonNull Call<TmdbCreditsResponseDto> call, @NonNull Response<TmdbCreditsResponseDto> response) {
-                                if (response.isSuccessful() && response.body() != null) {
-                                    creditsCache.put(movieId, response.body());
-                                }
-                                if (pendingCalls.decrementAndGet() == 0) {
-                                    evaluateFavoritePeople(watchedLogs, userMeanMu, totalLoggedFilms, hours, finalInWatchlistCount, finalWatchedCount, reactionCounts);
-                                }
-                            }
-
-                            @Override
-                            public void onFailure(@NonNull Call<TmdbCreditsResponseDto> call, @NonNull Throwable t) {
-                                if (pendingCalls.decrementAndGet() == 0) {
-                                    evaluateFavoritePeople(watchedLogs, userMeanMu, totalLoggedFilms, hours, finalInWatchlistCount, finalWatchedCount, reactionCounts);
-                                }
-                            }
-                        });
-            }
-        }
+        // Download credits for anything rated but not stored yet (no-op once everything is stored).
+        creditsRepository.backfill(watchedLogs);
+        scheduleFavoritesRecompute();
     }
 
     private void computeDecadeStats(List<MovieLogWithDetails> watchedLogs) {
@@ -404,13 +450,21 @@ public class ProfileViewModel extends AndroidViewModel {
         topGenresLiveData.setValue(stats);
     }
 
-    private void evaluateFavoritePeople(List<MovieLogWithDetails> watchedLogs,
-                                        double userMeanMu,
-                                        int totalLoggedFilms,
-                                        int hours,
-                                        int inWatchlistCount,
-                                        int watchedCount,
-                                        Map<String, Integer> reactionCounts) {
+    // ------------------------------------------------------- favourite people
+
+    /**
+     * Same scoring as before, but reads the stored credits instead of calling TMDB.
+     */
+    private void evaluateFavoritePeople(StatsSnapshot snap, List<MovieCreditEntity> credits) {
+        Map<Integer, List<MovieCreditEntity>> creditsByMovie = new HashMap<>();
+        for (MovieCreditEntity c : credits) {
+            List<MovieCreditEntity> list = creditsByMovie.get(c.getMovieId());
+            if (list == null) {
+                list = new ArrayList<>();
+                creditsByMovie.put(c.getMovieId(), list);
+            }
+            list.add(c);
+        }
 
         Map<Integer, PersonRecord> actorMap = new HashMap<>();
         Map<Integer, PersonRecord> actressMap = new HashMap<>();
@@ -418,102 +472,76 @@ public class ProfileViewModel extends AndroidViewModel {
         Map<Integer, PersonRecord> composerMap = new HashMap<>();
         Map<Integer, String> profilePathMap = new HashMap<>();
 
-        for (MovieLogWithDetails item : watchedLogs) {
-            int movieId = (int) item.log.getMovieId();
-            TmdbCreditsResponseDto credits = creditsCache.get(movieId);
-            if (credits == null) continue;
+        for (MovieLogWithDetails item : snap.watchedLogs) {
+            List<MovieCreditEntity> movieCredits = creditsByMovie.get((int) item.log.getMovieId());
+            if (movieCredits == null) continue;
 
             float reactionWeight = getReactionVibeWeight(item.log.getReaction());
             boolean isLove = "LOVE".equalsIgnoreCase(item.log.getReaction());
             long logTime = item.log.getUpdatedAt() > 0 ? item.log.getUpdatedAt() : item.log.getCreatedAt();
 
-            // 1. Process Cast
-            if (credits.getCast() != null) {
-                int order = 0;
-                for (TmdbCastDto cast : credits.getCast()) {
-                    if (cast == null || cast.getName() == null) continue;
+            for (MovieCreditEntity c : movieCredits) {
+                if (c.getProfilePath() != null) {
+                    profilePathMap.put(c.getPersonId(), c.getProfilePath());
+                }
 
-                    if (cast.getProfilePath() != null) {
-                        profilePathMap.put(cast.getId(), cast.getProfilePath());
-                    }
-
-                    float appearanceWeight = 0f;
-                    if (order < 3) {
-                        appearanceWeight = 1.0f;
-                    } else if (order < 8) {
-                        appearanceWeight = 0.5f;
-                    } else {
+                Map<Integer, PersonRecord> target;
+                float appearanceWeight;
+                switch (c.getRole()) {
+                    case MovieCreditEntity.ROLE_ACTOR:
+                    case MovieCreditEntity.ROLE_ACTRESS:
+                        appearanceWeight = c.getBillingOrder() < 3 ? 1.0f : (c.getBillingOrder() < 8 ? 0.5f : 0f);
+                        target = MovieCreditEntity.ROLE_ACTRESS.equals(c.getRole()) ? actressMap : actorMap;
                         break;
-                    }
-
-                    int gender = cast.getGender();
-                    Map<Integer, PersonRecord> targetMap = (gender == 1) ? actressMap : actorMap;
-
-                    PersonRecord record = targetMap.get(cast.getId());
-                    if (record == null) {
-                        record = new PersonRecord(cast.getId(), cast.getName(), gender);
-                        targetMap.put(cast.getId(), record);
-                    }
-                    record.addAppearance(appearanceWeight, reactionWeight, isLove, logTime);
-                    order++;
+                    case MovieCreditEntity.ROLE_DIRECTOR:
+                        appearanceWeight = 1.0f;
+                        target = directorMap;
+                        break;
+                    case MovieCreditEntity.ROLE_COMPOSER:
+                        appearanceWeight = 1.0f;
+                        target = composerMap;
+                        break;
+                    default:
+                        continue;
                 }
-            }
+                if (appearanceWeight <= 0f) continue;
 
-            // 2. Process Crew (Directors and Composers)
-            if (credits.getCrew() != null) {
-                for (TmdbCrewDto crew : credits.getCrew()) {
-                    if (crew == null || crew.getJob() == null || crew.getName() == null) continue;
-
-                    if (crew.getProfilePath() != null) {
-                        profilePathMap.put(crew.getId(), crew.getProfilePath());
-                    }
-
-                    String job = crew.getJob().trim().toLowerCase();
-                    if ("director".equals(job)) {
-                        PersonRecord record = directorMap.get(crew.getId());
-                        if (record == null) {
-                            record = new PersonRecord(crew.getId(), crew.getName(), crew.getGender());
-                            directorMap.put(crew.getId(), record);
-                        }
-                        record.addAppearance(1.0f, reactionWeight, isLove, logTime);
-                    } else if ("original music composer".equals(job) || "composer".equals(job) || "music".equals(job)) {
-                        PersonRecord record = composerMap.get(crew.getId());
-                        if (record == null) {
-                            record = new PersonRecord(crew.getId(), crew.getName(), crew.getGender());
-                            composerMap.put(crew.getId(), record);
-                        }
-                        record.addAppearance(1.0f, reactionWeight, isLove, logTime);
-                    }
+                PersonRecord record = target.get(c.getPersonId());
+                if (record == null) {
+                    record = new PersonRecord(c.getPersonId(), c.getName(), c.getGender());
+                    target.put(c.getPersonId(), record);
                 }
+                record.addAppearance(appearanceWeight, reactionWeight, isLove, logTime);
             }
         }
 
-        List<TmdbCastDto> actors = findTopCastList(actorMap, profilePathMap, userMeanMu);
-        List<TmdbCastDto> actresses = findTopCastList(actressMap, profilePathMap, userMeanMu);
-        List<TmdbCastDto> directors = findTopCastList(directorMap, profilePathMap, userMeanMu);
-        List<TmdbCastDto> composers = findTopCastList(composerMap, profilePathMap, userMeanMu);
+        List<TmdbCastDto> actors = findTopCastList(actorMap, profilePathMap, snap.userMeanMu);
+        List<TmdbCastDto> actresses = findTopCastList(actressMap, profilePathMap, snap.userMeanMu);
+        List<TmdbCastDto> directors = findTopCastList(directorMap, profilePathMap, snap.userMeanMu);
+        List<TmdbCastDto> composers = findTopCastList(composerMap, profilePathMap, snap.userMeanMu);
 
         actorListLiveData.setValue(actors);
         actressListLiveData.setValue(actresses);
         directorListLiveData.setValue(directors);
         composerListLiveData.setValue(composers);
 
-        String favActor = !actors.isEmpty() ? actors.get(0).getName() : "Log a few more films";
-        String favActress = !actresses.isEmpty() ? actresses.get(0).getName() : "Log a few more films";
-        String favDirector = !directors.isEmpty() ? directors.get(0).getName() : "Log a few more films";
-        String favComposer = !composers.isEmpty() ? composers.get(0).getName() : "Log a few more films";
+        String favActor = !actors.isEmpty() ? actors.get(0).getName() : NO_DATA;
+        String favActress = !actresses.isEmpty() ? actresses.get(0).getName() : NO_DATA;
+        String favDirector = !directors.isEmpty() ? directors.get(0).getName() : NO_DATA;
+        String favComposer = !composers.isEmpty() ? composers.get(0).getName() : NO_DATA;
 
-        profileStats.setValue(new ProfileStats(
-                totalLoggedFilms,
-                hours,
-                inWatchlistCount,
-                watchedCount,
-                reactionCounts,
-                favActor,
-                favActress,
-                favDirector,
-                favComposer
-        ));
+        // Only emit again if a favourite actually changed (avoids restarting the stats animation).
+        ProfileStats current = profileStats.getValue();
+        boolean changed = current == null
+                || !favActor.equals(current.favActor)
+                || !favActress.equals(current.favActress)
+                || !favDirector.equals(current.favDirector)
+                || !favComposer.equals(current.favComposer);
+        if (changed) {
+            profileStats.setValue(new ProfileStats(
+                    snap.totalLoggedFilms, snap.hours, snap.inWatchlistCount, snap.watchedCount,
+                    snap.reactionCounts, favActor, favActress, favDirector, favComposer));
+        }
     }
 
     private List<TmdbCastDto> findTopCastList(Map<Integer, PersonRecord> map, Map<Integer, String> profilePathMap, double userMeanMu) {

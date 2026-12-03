@@ -1,5 +1,6 @@
 package com.gurusainathp.movieed.domain.recommendation;
 
+import com.gurusainathp.movieed.data.local.entity.MovieCreditEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
 import com.gurusainathp.movieed.domain.model.Reaction;
@@ -50,10 +51,12 @@ public class TasteProfile {
     public final Set<Integer> avoidedGenreIds = new HashSet<>();
     public final Set<String> avoidedLanguages = new HashSet<>();
 
-    // ---- Kept for compatibility with other code ----
+    // ---- People (filled only when credits are passed to build) ----
     public final Map<Integer, Float> directorAffinities = new HashMap<>();
     public final Map<Integer, Float> personAffinity = new HashMap<>();
-    public final Map<String, String> personNames = new HashMap<>();
+    public final Map<String, String> personNames = new HashMap<>();       // key = String.valueOf(personId)
+    public final Map<Integer, String> personProfilePaths = new HashMap<>();
+    public final Map<Integer, Integer> personMovieCount = new HashMap<>();
 
     private final Random random;
 
@@ -75,10 +78,23 @@ public class TasteProfile {
         return build(logs, System.currentTimeMillis(), DEFAULT_HALF_LIFE_DAYS, random);
     }
 
+    /**
+     * Builds the profile including people affinities (actors, directors, composers).
+     */
+    public static TasteProfile build(List<MovieLogWithDetails> logs, List<MovieCreditEntity> credits, Random random) {
+        return build(logs, credits, System.currentTimeMillis(), DEFAULT_HALF_LIFE_DAYS, random);
+    }
+
     public static TasteProfile build(List<MovieLogWithDetails> logs, long nowMs, double halfLifeDays, Random random) {
+        return build(logs, null, nowMs, halfLifeDays, random);
+    }
+
+    public static TasteProfile build(List<MovieLogWithDetails> logs, List<MovieCreditEntity> credits,
+                                     long nowMs, double halfLifeDays, Random random) {
         TasteProfile profile = new TasteProfile(random);
         if (logs == null) return profile;
 
+        Map<Long, Float> movieWeights = new HashMap<>();   // movieId -> signed, recency-weighted reaction
         Map<Integer, Acc> genres = new HashMap<>();
         Map<String, Acc> languages = new HashMap<>();
         Map<String, Acc> decades = new HashMap<>();
@@ -101,6 +117,7 @@ public class TasteProfile {
             long ts = item.log.getUpdatedAt() > 0 ? item.log.getUpdatedAt() : item.log.getCreatedAt();
             float recency = recencyFactor(ts, nowMs, halfLifeDays);
             float weight = signalFor(reaction) * recency;
+            movieWeights.put(movieId, weight);
 
             if (reaction == Reaction.LOVE) {
                 profile.lovedMovies.add(movie);
@@ -145,6 +162,9 @@ public class TasteProfile {
         }
         for (Map.Entry<String, Acc> e : decades.entrySet()) {
             profile.decadeAffinities.put(e.getKey(), e.getValue().affinity());
+        }
+        if (credits != null) {
+            profile.applyPeopleAffinities(credits, movieWeights);
         }
         return profile;
     }
@@ -304,6 +324,80 @@ public class TasteProfile {
             w.remove(idx);
         }
         return picked;
+    }
+
+    // ----------------------------------------------------------------- people
+
+    /**
+     * Same idea as genres: signed average reaction to movies a person worked on, shrunk toward 0.
+     * Evidence per credit: director 1.0, top-3 cast 1.0, cast 4-8 0.5, composer 0.5.
+     */
+    private void applyPeopleAffinities(List<MovieCreditEntity> credits, Map<Long, Float> movieWeights) {
+        Map<Integer, PersonAcc> people = new HashMap<>();
+        Set<Integer> directors = new HashSet<>();
+
+        for (MovieCreditEntity c : credits) {
+            Float weight = movieWeights.get((long) c.getMovieId());
+            if (weight == null) continue;
+
+            float evidence = evidenceFor(c);
+            if (evidence <= 0f) continue;
+
+            PersonAcc acc = people.get(c.getPersonId());
+            if (acc == null) {
+                acc = new PersonAcc();
+                people.put(c.getPersonId(), acc);
+            }
+            acc.sum += weight * evidence;
+            acc.evidence += evidence;
+            acc.movies++;
+
+            if (c.getName() != null) personNames.put(String.valueOf(c.getPersonId()), c.getName());
+            if (c.getProfilePath() != null)
+                personProfilePaths.put(c.getPersonId(), c.getProfilePath());
+            if (MovieCreditEntity.ROLE_DIRECTOR.equals(c.getRole())) directors.add(c.getPersonId());
+        }
+
+        for (Map.Entry<Integer, PersonAcc> e : people.entrySet()) {
+            float affinity = e.getValue().sum / (e.getValue().evidence + SHRINKAGE);
+            personAffinity.put(e.getKey(), affinity);
+            personMovieCount.put(e.getKey(), e.getValue().movies);
+            if (directors.contains(e.getKey())) directorAffinities.put(e.getKey(), affinity);
+        }
+    }
+
+    private static float evidenceFor(MovieCreditEntity c) {
+        switch (c.getRole()) {
+            case MovieCreditEntity.ROLE_DIRECTOR:
+                return 1f;
+            case MovieCreditEntity.ROLE_COMPOSER:
+                return 0.5f;
+            case MovieCreditEntity.ROLE_ACTOR:
+            case MovieCreditEntity.ROLE_ACTRESS:
+                return c.getBillingOrder() < 3 ? 1f : (c.getBillingOrder() < 8 ? 0.5f : 0f);
+            default:
+                return 0f;
+        }
+    }
+
+    /**
+     * People the user clearly likes (2+ movies together, positive affinity), sampled by strength.
+     */
+    public List<Integer> samplePeople(int k) {
+        Map<Integer, Float> weights = new HashMap<>();
+        for (Map.Entry<Integer, Float> e : personAffinity.entrySet()) {
+            Integer movies = personMovieCount.get(e.getKey());
+            if (e.getValue() > 0.3f && movies != null && movies >= 2) {
+                weights.put(e.getKey(), e.getValue() * e.getValue());
+            }
+        }
+        return weightedSample(weights, k);
+    }
+
+    private static class PersonAcc {
+        float sum;
+        float evidence;
+        int movies;
     }
 
     // ------------------------------------------------------- legacy accessors
