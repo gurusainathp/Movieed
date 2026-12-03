@@ -285,6 +285,23 @@ public class HomeFragment extends Fragment {
         }
     }
 
+    public boolean onBackPressedScrollToTop() {
+        if (homeSearchController != null && homeSearchController.isOpen()) {
+            homeSearchController.close();
+            return true;
+        }
+
+        View view = getView();
+        if (view != null) {
+            androidx.core.widget.NestedScrollView scrollView = view.findViewById(R.id.scroll_home);
+            if (scrollView != null && scrollView.getScrollY() > 0) {
+                scrollView.smoothScrollTo(0, 0);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void navigateToTab(int menuId) {
         if (getActivity() != null) {
             BottomNavigationView bottomNav = getActivity().findViewById(R.id.bottom_nav);

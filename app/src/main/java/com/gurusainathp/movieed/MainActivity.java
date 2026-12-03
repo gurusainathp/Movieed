@@ -3,6 +3,7 @@ package com.gurusainathp.movieed;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.splashscreen.SplashScreen;
@@ -39,6 +40,27 @@ public class MainActivity extends AppCompatActivity {
 
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                BottomNavigationView bottomNav = findViewById(R.id.bottom_nav);
+                int selectedId = bottomNav.getSelectedItemId();
+
+                if (selectedId != R.id.nav_home) {
+                    bottomNav.setSelectedItemId(R.id.nav_home);
+                } else {
+                    Fragment currentFragment = getSupportFragmentManager().findFragmentByTag("home");
+                    if (currentFragment instanceof HomeFragment) {
+                        HomeFragment homeFragment = (HomeFragment) currentFragment;
+                        if (homeFragment.onBackPressedScrollToTop()) {
+                            return;
+                        }
+                    }
+                    finish();
+                }
+            }
+        });
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.nav_host), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
