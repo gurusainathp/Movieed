@@ -7,6 +7,7 @@ import com.gurusainathp.movieed.domain.model.RecommendedMovie.Category;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
@@ -40,6 +41,7 @@ public class FeedPlanner {
     private final Map<Category, List<RecommendedMovie>> pool = new EnumMap<>(Category.class);
     private final Map<Category, Integer> served = new EnumMap<>(Category.class);
     private final Set<Integer> seenIds = new HashSet<>();
+    private final Map<String, Integer> reasonCounts = new HashMap<>();   // reason -> times served
     private final LinkedList<RecommendedMovie> recent = new LinkedList<>();   // newest first
     private int totalServed = 0;
     private Category lastCategory = null;
@@ -66,6 +68,7 @@ public class FeedPlanner {
         pool.clear();
         served.clear();
         seenIds.clear();
+        reasonCounts.clear();
         recent.clear();
         totalServed = 0;
         lastCategory = null;
@@ -121,6 +124,11 @@ public class FeedPlanner {
             served.put(lane, count != null ? count + 1 : 1);
             totalServed++;
             lastCategory = lane;
+            String servedReason = pick.getPrimaryReason();
+            if (servedReason != null) {
+                Integer m = reasonCounts.get(servedReason);
+                reasonCounts.put(servedReason, m != null ? m + 1 : 1);
+            }
 
             recent.addFirst(pick);
             while (recent.size() > config.recentWindow) recent.removeLast();
@@ -205,6 +213,12 @@ public class FeedPlanner {
                 penalty += config.genreOverlapPenalty * jaccard(genres, genreSet(prev.getMovie())) * recencyWeight;
             }
             idx++;
+        }
+        // Long memory: the more often a reason ("More from director X") was already served in this
+        // session, the more other reasons of the same lane are preferred.
+        if (reason != null) {
+            Integer served = reasonCounts.get(reason);
+            if (served != null) penalty += config.sessionReasonPenalty * Math.min(served, 4);
         }
         return penalty;
     }

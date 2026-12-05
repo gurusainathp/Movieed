@@ -6,11 +6,14 @@ import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Observer;
 
+import com.gurusainathp.movieed.data.local.entity.MovieCreditEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
+import com.gurusainathp.movieed.data.repository.CreditsRepository;
 import com.gurusainathp.movieed.data.repository.MovieRepository;
 import com.gurusainathp.movieed.domain.model.RecommendedMovie;
 import com.gurusainathp.movieed.domain.recommendation.CandidateFetcher;
@@ -35,6 +38,9 @@ import java.util.Set;
 public class ExploreViewModel extends AndroidViewModel {
 
     private final MovieRepository repository;
+    private final CreditsRepository creditsRepository;
+    private List<MovieCreditEntity> latestCredits;
+    private final Observer<List<MovieCreditEntity>> creditsObserver = credits -> latestCredits = credits;
     private final Random random = new Random();
     private final RecommendationConfig config = new RecommendationConfig();
     private final FeedPlanner planner;
@@ -58,6 +64,8 @@ public class ExploreViewModel extends AndroidViewModel {
     public ExploreViewModel(@NonNull Application application) {
         super(application);
         this.repository = new MovieRepository(application);
+        this.creditsRepository = CreditsRepository.getInstance(application);
+        this.creditsRepository.getAllCredits().observeForever(creditsObserver);
         this.planner = new FeedPlanner(random, config);
         this.seedSampler = new SeedSampler(random);
         this.fetcher = new CandidateFetcher(random, planner.getScorer());
@@ -97,6 +105,7 @@ public class ExploreViewModel extends AndroidViewModel {
     protected void onCleared() {
         super.onCleared();
         fetcher.cancelAll();
+        creditsRepository.getAllCredits().removeObserver(creditsObserver);
     }
 
     // ------------------------------------------------------------------- feed
@@ -112,6 +121,7 @@ public class ExploreViewModel extends AndroidViewModel {
         if (!forceReload && roundInFlight) return;
 
         fetcher.cancelAll();
+        fetcher.resetSession();
         requestId++;
         round = 0;
         roundInFlight = false;
@@ -119,7 +129,7 @@ public class ExploreViewModel extends AndroidViewModel {
         planner.reset();
         feed.clear();
         usedSeedIds.clear();
-        profile = TasteProfile.build(userLogs, random);
+        profile = TasteProfile.build(userLogs, latestCredits, random);
 
         isLoading.setValue(true);
         viewState.setValue(ExploreViewState.LOADING);
@@ -132,7 +142,7 @@ public class ExploreViewModel extends AndroidViewModel {
     public void loadNextPage(List<MovieLogWithDetails> userLogs) {
         if (userLogs != null) {
             // Rebuild so reactions given inside Explore steer what comes next.
-            profile = TasteProfile.build(userLogs, random);
+            profile = TasteProfile.build(userLogs, latestCredits, random);
         }
 
         int added = appendBatch(config.pageBatch);

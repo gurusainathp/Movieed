@@ -124,6 +124,25 @@ public class CandidateScorer {
     }
 
     /**
+     * People lane: a movie from the filmography of an actor/director the user likes.
+     */
+    public RecommendedMovie scorePerson(TmdbMovieDto d, TasteProfile p, int personId, String name,
+                                        String profilePath, float affinity, String reason) {
+        List<String> reasons = new ArrayList<>();
+        reasons.add(reason);
+        return new RecommendedMovie(
+                d,
+                totalScore(clamp01(affinity), d, p),
+                reasons,
+                profilePath != null ? profilePath : d.getPosterPath(),
+                RecommendedMovie.Category.PEOPLE,
+                RecommendedMovie.SourceType.PERSON,
+                personId,
+                name
+        );
+    }
+
+    /**
      * "Because you loved X" lane. A movie recommended by several seeds gets a noisy-OR
      * seed signal, so overlap helps without any single seed dominating.
      */

@@ -6,6 +6,7 @@ import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
 import com.gurusainathp.movieed.domain.model.Reaction;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -57,6 +58,10 @@ public class TasteProfile {
     public final Map<String, String> personNames = new HashMap<>();       // key = String.valueOf(personId)
     public final Map<Integer, String> personProfilePaths = new HashMap<>();
     public final Map<Integer, Integer> personMovieCount = new HashMap<>();
+    public final Set<Integer> directorIds = new HashSet<>();
+    public final Set<Integer> actorIds = new HashSet<>();
+    public final Set<Integer> actressIds = new HashSet<>();
+    public final Set<Integer> composerIds = new HashSet<>();
 
     private final Random random;
 
@@ -355,7 +360,23 @@ public class TasteProfile {
             if (c.getName() != null) personNames.put(String.valueOf(c.getPersonId()), c.getName());
             if (c.getProfilePath() != null)
                 personProfilePaths.put(c.getPersonId(), c.getProfilePath());
-            if (MovieCreditEntity.ROLE_DIRECTOR.equals(c.getRole())) directors.add(c.getPersonId());
+            switch (c.getRole()) {
+                case MovieCreditEntity.ROLE_DIRECTOR:
+                    directors.add(c.getPersonId());
+                    directorIds.add(c.getPersonId());
+                    break;
+                case MovieCreditEntity.ROLE_COMPOSER:
+                    composerIds.add(c.getPersonId());
+                    break;
+                case MovieCreditEntity.ROLE_ACTRESS:
+                    actressIds.add(c.getPersonId());
+                    break;
+                case MovieCreditEntity.ROLE_ACTOR:
+                    actorIds.add(c.getPersonId());
+                    break;
+                default:
+                    break;
+            }
         }
 
         for (Map.Entry<Integer, PersonAcc> e : people.entrySet()) {
@@ -381,15 +402,32 @@ public class TasteProfile {
     }
 
     /**
-     * People the user clearly likes (2+ movies together, positive affinity), sampled by strength.
+     * Samples people from one role group (directors, actors, actresses or composers).
+     * Takes the 15 strongest eligible people, then picks among them with probability
+     * proportional to affinity (linear, so the order isn't always the same).
+     *
+     * @param exclude people already shown this session (may be null)
      */
-    public List<Integer> samplePeople(int k) {
+    public List<Integer> samplePeople(Set<Integer> group, int k, float minAffinity,
+                                      int minMovies, Set<Integer> exclude) {
+        List<Integer> eligible = new ArrayList<>();
+        for (int id : group) {
+            Float affinity = personAffinity.get(id);
+            Integer movies = personMovieCount.get(id);
+            if (affinity == null || movies == null) continue;
+            if (affinity < minAffinity || movies < minMovies) continue;
+            if (exclude != null && exclude.contains(id)) continue;
+            eligible.add(id);
+        }
+
+        Collections.sort(eligible, (a, b) -> Float.compare(personAffinity.get(b), personAffinity.get(a)));
+        if (eligible.size() > 15) {
+            eligible = new ArrayList<>(eligible.subList(0, 15));
+        }
+
         Map<Integer, Float> weights = new HashMap<>();
-        for (Map.Entry<Integer, Float> e : personAffinity.entrySet()) {
-            Integer movies = personMovieCount.get(e.getKey());
-            if (e.getValue() > 0.3f && movies != null && movies >= 2) {
-                weights.put(e.getKey(), e.getValue() * e.getValue());
-            }
+        for (int id : eligible) {
+            weights.put(id, personAffinity.get(id));
         }
         return weightedSample(weights, k);
     }

@@ -48,9 +48,26 @@ public class CandidateFetcher {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Set<Call<?>> inFlight = Collections.synchronizedSet(new HashSet<Call<?>>());
 
+    private static final int ROLE_CAST = 0;
+    private static final int ROLE_DIRECTOR = 1;
+    private static final int ROLE_COMPOSER = 2;
+    private static final int MAX_MOVIES_PER_PERSON = 8;
+
+    /**
+     * People already used in this feed session, so each round shows different ones.
+     */
+    private final Set<Integer> usedPeople = new HashSet<>();
+
     public CandidateFetcher(Random random, CandidateScorer scorer) {
         this.random = random != null ? random : new Random();
         this.scorer = scorer;
+    }
+
+    /**
+     * Call when a brand new feed session starts.
+     */
+    public void resetSession() {
+        usedPeople.clear();
     }
 
     public void cancelAll() {
@@ -81,6 +98,11 @@ public class CandidateFetcher {
         List<String> languages = profile.sampleLanguages(1);
         if (!languages.isEmpty()) {
             jobs.add(languageJob(languages.get(0), round, profile));
+        }
+        // PEOPLE: one director, one actor, one actress (and sometimes a composer) the user likes
+        for (Map.Entry<Integer, Integer> person : pickPeople(profile).entrySet()) {
+            Job personJob = personJob(person.getKey(), person.getValue(), round, profile);
+            if (personJob != null) jobs.add(personJob);
         }
         // WILDCARD: a genre the user hasn't explored yet
         Integer wildcard = profile.pickWildcardGenre();
@@ -137,6 +159,65 @@ public class CandidateFetcher {
                 BuildConfig.TMDB_API_KEY, sort, 6.5f, minCount,
                 genreParam, lang, null, false, randomPage(round, 3));
         return new Job(call, laneHandler(Category.LANGUAGE, reason, 0));
+    }
+
+    /**
+     * One slot per role so directors and actresses are never outvoted by actors.
+     */
+    private Map<Integer, Integer> pickPeople(TasteProfile profile) {
+        Map<Integer, Integer> picked = new LinkedHashMap<>();
+        pickFromGroup(picked, profile.directorIds, ROLE_DIRECTOR, 0.15f, 1, profile);
+        pickFromGroup(picked, profile.actorIds, ROLE_CAST, 0.30f, 2, profile);
+        pickFromGroup(picked, profile.actressIds, ROLE_CAST, 0.30f, 2, profile);
+        if (random.nextFloat() < 0.25f) {
+            pickFromGroup(picked, profile.composerIds, ROLE_COMPOSER, 0.30f, 2, profile);
+        }
+        return picked;
+    }
+
+    private void pickFromGroup(Map<Integer, Integer> out, Set<Integer> group, int role,
+                               float minAffinity, int minMovies, TasteProfile profile) {
+        List<Integer> chosen = profile.samplePeople(group, 1, minAffinity, minMovies, usedPeople);
+        if (chosen.isEmpty()) {
+            // Everyone eligible in this group was already shown: start the group over.
+            usedPeople.removeAll(group);
+            chosen = profile.samplePeople(group, 1, minAffinity, minMovies, usedPeople);
+        }
+        for (int id : chosen) {
+            if (!out.containsKey(id)) {
+                out.put(id, role);
+                usedPeople.add(id);
+            }
+        }
+    }
+
+    private Job personJob(final int personId, int role, int round, final TasteProfile profile) {
+        final String name = profile.personNames.get(String.valueOf(personId));
+        Float affinityObj = profile.personAffinity.get(personId);
+        if (name == null || affinityObj == null) return null;
+
+        final float affinity = affinityObj;
+        final String photo = profile.personProfilePaths.get(personId);
+        final String reason = role == ROLE_DIRECTOR ? "More from director " + name
+                : role == ROLE_COMPOSER ? "Music by " + name
+                : "Because you love " + name;
+
+        boolean byRating = random.nextBoolean();
+        String sort = byRating ? "vote_average.desc" : "popularity.desc";
+        int minCount = byRating ? 300 : 100;
+        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService().discoverMoviesByPerson(
+                BuildConfig.TMDB_API_KEY, String.valueOf(personId), sort, minCount, false, randomPage(round, 2));
+
+        return new Job(call, (r, results) -> {
+            List<RecommendedMovie> mine = new ArrayList<>();
+            for (TmdbMovieDto d : results) {
+                if (d == null || isTv(d)) continue;
+                mine.add(scorer.scorePerson(d, r.profile, personId, name, photo, affinity, reason));
+            }
+            // Cap per person so one actor can't flood the feed.
+            Collections.sort(mine, (a, b) -> Float.compare(b.getScore(), a.getScore()));
+            r.out.addAll(mine.subList(0, Math.min(MAX_MOVIES_PER_PERSON, mine.size())));
+        });
     }
 
     private Job wildcardJob(int genreId, int round) {

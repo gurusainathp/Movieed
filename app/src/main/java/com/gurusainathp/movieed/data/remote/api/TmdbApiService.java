@@ -145,4 +145,14 @@ public interface TmdbApiService {
             @Query("include_adult") Boolean includeAdult,
             @Query("page") Integer page
     );
+
+    @GET("discover/movie")
+    Call<TmdbMovieResponseDto> discoverMoviesByPerson(
+            @Query("api_key") String apiKey,
+            @Query("with_people") String withPeople,
+            @Query("sort_by") String sortBy,
+            @Query("vote_count.gte") Integer voteCountGte,
+            @Query("include_adult") Boolean includeAdult,
+            @Query("page") Integer page
+    );
 }

@@ -37,6 +37,7 @@ public class RecommendationConfig {
     public int recentWindow = 6;
     public float sameReasonPenalty = 0.15f;
     public float genreOverlapPenalty = 0.12f;
+    public float sessionReasonPenalty = 0.08f;   // per earlier serving of the same reason (max 4)
 
     // ---- Paging ----
     public int initialBatch = 24;
@@ -44,12 +45,13 @@ public class RecommendationConfig {
     public int refillThreshold = 20;
 
     public RecommendationConfig() {
-        laneQuota.put(Category.PERSONAL, 0.28f);
-        laneQuota.put(Category.GENRE, 0.18f);
-        laneQuota.put(Category.LANGUAGE, 0.10f);
-        laneQuota.put(Category.CLASSIC, 0.13f);
-        laneQuota.put(Category.TRENDING, 0.11f);
+        laneQuota.put(Category.PERSONAL, 0.22f);
+        laneQuota.put(Category.PEOPLE, 0.18f);
+        laneQuota.put(Category.GENRE, 0.14f);
         laneQuota.put(Category.GEM, 0.12f);
+        laneQuota.put(Category.CLASSIC, 0.10f);
+        laneQuota.put(Category.LANGUAGE, 0.08f);
+        laneQuota.put(Category.TRENDING, 0.08f);
         laneQuota.put(Category.WILDCARD, 0.08f);
     }
 }
