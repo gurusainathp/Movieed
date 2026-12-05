@@ -136,7 +136,7 @@ public class TasteProfile {
             }
 
             // UMM has signal 0: it still counts as evidence, which dilutes (cools) affinities.
-            for (int genreId : parseGenreIds(movie.getGenreIds())) {
+            for (int genreId : Genres.toMovieGenres(parseGenreIds(movie.getGenreIds()), movie.isTv())) {
                 acc(genres, genreId).add(weight);
                 Integer exposure = profile.genreExposure.get(genreId);
                 profile.genreExposure.put(genreId, exposure != null ? exposure + 1 : 1);

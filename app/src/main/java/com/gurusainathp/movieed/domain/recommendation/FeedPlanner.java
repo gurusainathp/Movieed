@@ -40,10 +40,11 @@ public class FeedPlanner {
 
     private final Map<Category, List<RecommendedMovie>> pool = new EnumMap<>(Category.class);
     private final Map<Category, Integer> served = new EnumMap<>(Category.class);
-    private final Set<Integer> seenIds = new HashSet<>();
+    private final Set<Long> seenIds = new HashSet<>();   // id + media type, so a movie and a series can't clash
     private final Map<String, Integer> reasonCounts = new HashMap<>();   // reason -> times served
     private final LinkedList<RecommendedMovie> recent = new LinkedList<>();   // newest first
     private int totalServed = 0;
+    private int seriesServed = 0;
     private Category lastCategory = null;
 
     public FeedPlanner() {
@@ -69,6 +70,7 @@ public class FeedPlanner {
         served.clear();
         seenIds.clear();
         reasonCounts.clear();
+        seriesServed = 0;
         recent.clear();
         totalServed = 0;
         lastCategory = null;
@@ -102,7 +104,7 @@ public class FeedPlanner {
         for (RecommendedMovie rm : sorted) {
             if (rm == null || !isValidMovie(rm.getMovie(), profile)) continue;
             if (scorer.avoidSignal(rm.getMovie(), profile) >= 1f) continue;
-            if (!seenIds.add(rm.getMovie().getId())) continue;
+            if (!seenIds.add(mediaKey(rm.getMovie()))) continue;
             bucket(laneOf(rm)).add(rm);
         }
     }
@@ -124,6 +126,7 @@ public class FeedPlanner {
             served.put(lane, count != null ? count + 1 : 1);
             totalServed++;
             lastCategory = lane;
+            if (CandidateScorer.isTv(pick.getMovie())) seriesServed++;
             String servedReason = pick.getPrimaryReason();
             if (servedReason != null) {
                 Integer m = reasonCounts.get(servedReason);
@@ -190,6 +193,10 @@ public class FeedPlanner {
                 continue;
             }
             float value = rm.getScore() - diversityPenalty(rm);
+            // Keep the feed near the target share of series without starving any lane.
+            float seriesRatio = totalServed == 0 ? config.seriesShare : seriesServed / (float) totalServed;
+            float need = config.seriesShare - seriesRatio;   // > 0: too few series so far
+            value += (CandidateScorer.isTv(d) ? need : -need) * config.mediaBalanceWeight;
             if (value > bestValue) {
                 bestValue = value;
                 best = rm;
@@ -223,10 +230,14 @@ public class FeedPlanner {
         return penalty;
     }
 
+    private static long mediaKey(TmdbMovieDto d) {
+        return d.getId() * 2L + (CandidateScorer.isTv(d) ? 1 : 0);
+    }
+
     private static Set<Integer> genreSet(TmdbMovieDto d) {
         Set<Integer> set = new HashSet<>();
-        if (d != null && d.getGenreIds() != null) {
-            for (int g : d.getGenreIds()) set.add(g);
+        if (d != null) {
+            set.addAll(Genres.toMovieGenres(d.getGenreIds(), CandidateScorer.isTv(d)));
         }
         return set;
     }

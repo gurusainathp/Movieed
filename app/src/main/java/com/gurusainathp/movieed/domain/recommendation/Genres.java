@@ -1,6 +1,8 @@
 package com.gurusainathp.movieed.domain.recommendation;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -65,6 +67,71 @@ public final class Genres {
         LANGUAGES.put("th", "Thai");
         LANGUAGES.put("sv", "Swedish");
         LANGUAGES.put("da", "Danish");
+    }
+
+    /**
+     * Movie genre id -> TMDB TV genre id for discover/tv, or null when TV has no equivalent.
+     */
+    public static Integer toTvGenre(int movieGenreId) {
+        switch (movieGenreId) {
+            case 28:
+            case 12:
+                return 10759;   // Action & Adventure
+            case 14:
+            case 878:
+                return 10765;   // Sci-Fi & Fantasy
+            case 10752:
+                return 10768;   // War & Politics
+            case 16:
+            case 35:
+            case 80:
+            case 99:
+            case 18:
+            case 10751:
+            case 9648:
+            case 37:
+                return movieGenreId;
+            default:
+                return null;    // horror, thriller, romance, history, music: no TV genre
+        }
+    }
+
+    /**
+     * Normalises the genre ids of a movie OR a series to movie genre ids, so taste transfers between both.
+     */
+    public static List<Integer> toMovieGenres(List<Integer> ids, boolean tv) {
+        List<Integer> out = new ArrayList<>();
+        if (ids == null) return out;
+        for (int id : ids) {
+            if (!tv) {
+                out.add(id);
+                continue;
+            }
+            switch (id) {
+                case 10759:
+                    out.add(28);
+                    out.add(12);
+                    break;
+                case 10765:
+                    out.add(878);
+                    out.add(14);
+                    break;
+                case 10768:
+                    out.add(10752);
+                    break;
+                case 10762:
+                    out.add(10751);
+                    break;
+                case 10763:
+                case 10764:
+                case 10766:
+                case 10767:
+                    break;      // news, reality, soap, talk: no movie equivalent
+                default:
+                    out.add(id);
+            }
+        }
+        return out;
     }
 
     public static String name(int genreId) {

@@ -44,8 +44,8 @@ public class CandidateScorer {
     /**
      * Bayesian-damped rating mapped to 0..1 (5.0 -> 0, 8.5 -> 1).
      */
-    public float quality(double voteAvg, int voteCount) {
-        double m = config.minVoteThreshold;
+    public float quality(double voteAvg, int voteCount, boolean tv) {
+        double m = tv ? config.tvMinVoteThreshold : config.minVoteThreshold;
         double c = config.globalAverageVote;
         double bayes = (voteCount * voteAvg + m * c) / (voteCount + m);
         return clamp01((float) ((bayes - 5.0) / 3.5));
@@ -59,11 +59,9 @@ public class CandidateScorer {
 
         float genreSum = 0f;
         int n = 0;
-        if (d.getGenreIds() != null) {
-            for (int g : d.getGenreIds()) {
-                genreSum += p.genreAffinity(g);
-                n++;
-            }
+        for (int g : Genres.toMovieGenres(d.getGenreIds(), isTv(d))) {
+            genreSum += p.genreAffinity(g);
+            n++;
         }
         float genre = n > 0 ? genreSum / n : 0f;
         float lang = p.languageAffinity(d.getOriginalLanguage());
@@ -79,10 +77,8 @@ public class CandidateScorer {
         if (d == null || p == null) return 0f;
         float s = 0f;
         if (p.avoidedMovieIds.contains((long) d.getId())) s += 1f;
-        if (d.getGenreIds() != null) {
-            for (int g : d.getGenreIds()) {
-                if (p.avoidedGenreIds.contains(g)) s += 0.5f;
-            }
+        for (int g : Genres.toMovieGenres(d.getGenreIds(), isTv(d))) {
+            if (p.avoidedGenreIds.contains(g)) s += 0.5f;
         }
         if (d.getOriginalLanguage() != null && p.avoidedLanguages.contains(d.getOriginalLanguage().toLowerCase(Locale.US))) {
             s += 0.5f;
@@ -92,7 +88,7 @@ public class CandidateScorer {
 
     public float totalScore(float seedSignal, TmdbMovieDto d, TasteProfile p) {
         float taste = tasteMatch(d, p);
-        float quality = quality(d.getVoteAverage(), d.getVoteCount());
+        float quality = quality(d.getVoteAverage(), d.getVoteCount(), isTv(d));
         float avoid = avoidSignal(d, p);
         float noise = random.nextFloat() * config.noiseMax;
         return config.seedWeight * seedSignal
@@ -187,7 +183,7 @@ public class CandidateScorer {
             List<String> reasons = new ArrayList<>();
             reasons.add(seedReason(seeds, profile));
 
-            scored.add(new RecommendedMovie(
+            RecommendedMovie rm = new RecommendedMovie(
                     rec.dto,
                     totalScore(seedSignal, rec.dto, profile),
                     reasons,
@@ -196,7 +192,9 @@ public class CandidateScorer {
                     RecommendedMovie.SourceType.MOVIE,
                     primary.getTmdbId(),
                     primary.getTitle()
-            ));
+            );
+            rm.setSourceIsTv(primary.isTv());
+            scored.add(rm);
         }
 
         Collections.sort(scored, (a, b) -> Float.compare(b.getScore(), a.getScore()));
@@ -225,6 +223,10 @@ public class CandidateScorer {
             return "Because you " + va + " " + a.getTitle() + " and " + b.getTitle();
         }
         return "Because you " + va + " " + a.getTitle() + " and " + vb + " " + b.getTitle();
+    }
+
+    public static boolean isTv(TmdbMovieDto d) {
+        return d != null && "tv".equalsIgnoreCase(d.getMediaType());
     }
 
     private static float clamp01(float v) {

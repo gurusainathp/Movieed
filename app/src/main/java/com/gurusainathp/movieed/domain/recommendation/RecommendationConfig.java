@@ -13,6 +13,11 @@ public class RecommendationConfig {
     // ---- Bayesian quality (damps movies with few votes) ----
     public double globalAverageVote = 6.8;
     public double minVoteThreshold = 200.0;
+    public double tvMinVoteThreshold = 100.0;     // series have far fewer votes than movies
+
+    // ---- Series ----
+    public float seriesShare = 0.25f;             // target share of series in the feed
+    public float mediaBalanceWeight = 0.5f;       // how strongly the feed is steered toward that share
 
     // ---- Final score blend (each component is roughly 0..1) ----
     public float seedWeight = 0.40f;

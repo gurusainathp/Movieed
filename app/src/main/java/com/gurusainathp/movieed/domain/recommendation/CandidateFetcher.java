@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 
 import com.gurusainathp.movieed.BuildConfig;
 import com.gurusainathp.movieed.data.local.entity.MovieEntity;
+import com.gurusainathp.movieed.data.remote.api.TmdbApiService;
 import com.gurusainathp.movieed.data.remote.api.TmdbClient;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieResponseDto;
@@ -30,6 +31,10 @@ import retrofit2.Response;
  * Runs one "round" of parallel TMDB calls, one or more per lane, and hands back every scored
  * candidate at once. A round finishes when all calls are done or after ROUND_TIMEOUT_MS,
  * whichever comes first (late results are dropped). Callbacks arrive on the main thread.
+ * <p>
+ * Every lane can return movies or series: about {@code seriesShare} of the lane calls are made
+ * against the TV endpoints. Each result is stamped with its media type because TMDB's discover
+ * endpoints don't include it.
  */
 public class CandidateFetcher {
 
@@ -42,16 +47,17 @@ public class CandidateFetcher {
     }
 
     private static final long ROUND_TIMEOUT_MS = 4000L;
-
-    private final Random random;
-    private final CandidateScorer scorer;
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Set<Call<?>> inFlight = Collections.synchronizedSet(new HashSet<Call<?>>());
+    private static final String KEY = BuildConfig.TMDB_API_KEY;
 
     private static final int ROLE_CAST = 0;
     private static final int ROLE_DIRECTOR = 1;
     private static final int ROLE_COMPOSER = 2;
     private static final int MAX_MOVIES_PER_PERSON = 8;
+
+    private final Random random;
+    private final CandidateScorer scorer;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Set<Call<?>> inFlight = Collections.synchronizedSet(new HashSet<Call<?>>());
 
     /**
      * People already used in this feed session, so each round shows different ones.
@@ -86,7 +92,7 @@ public class CandidateFetcher {
         Round r = new Round(profile, listener);
         List<Job> jobs = new ArrayList<>();
 
-        // PERSONAL: TMDB recommendations for each seed (aggregated when the round finishes)
+        // PERSONAL: recommendations for each seed movie/series (aggregated when the round finishes)
         for (MovieEntity seed : seeds) {
             jobs.add(seedJob(seed));
         }
@@ -99,7 +105,7 @@ public class CandidateFetcher {
         if (!languages.isEmpty()) {
             jobs.add(languageJob(languages.get(0), round, profile));
         }
-        // PEOPLE: one director, one actor, one actress (and sometimes a composer) the user likes
+        // PEOPLE (movies only): one director, one actor, one actress, sometimes a composer
         for (Map.Entry<Integer, Integer> person : pickPeople(profile).entrySet()) {
             Job personJob = personJob(person.getKey(), person.getValue(), round, profile);
             if (personJob != null) jobs.add(personJob);
@@ -112,6 +118,7 @@ public class CandidateFetcher {
         jobs.add(classicJob(profile, round));
         jobs.add(gemJob(profile, round));
         jobs.add(trendingJob());
+        jobs.add(trendingSeriesJob());
 
         r.pending = jobs.size();
         handler.postDelayed(r.timeout, ROUND_TIMEOUT_MS);
@@ -123,43 +130,72 @@ public class CandidateFetcher {
     // ------------------------------------------------------------------- jobs
 
     private Job seedJob(final MovieEntity seed) {
-        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService()
-                .getMovieRecommendations(seed.getTmdbId(), BuildConfig.TMDB_API_KEY);
+        Call<TmdbMovieResponseDto> call = seed.isTv()
+                ? api().getTvRecommendations(seed.getTmdbId(), KEY)
+                : api().getMovieRecommendations(seed.getTmdbId(), KEY);
+        final String type = seed.isTv() ? "tv" : "movie";
         return new Job(call, (round, results) -> {
-            List<TmdbMovieDto> movies = new ArrayList<>();
+            List<TmdbMovieDto> items = new ArrayList<>();
             for (TmdbMovieDto d : results) {
-                if (d != null && !isTv(d)) movies.add(d);
+                if (d == null) continue;
+                d.setMediaType(type);
+                items.add(d);
             }
-            round.seedResults.put(seed, movies);
+            round.seedResults.put(seed, items);
         });
     }
 
     private Job genreJob(int genreId, int round) {
+        Integer tvGenre = Genres.toTvGenre(genreId);
+        boolean tv = tvGenre != null && pickSeries();
         boolean byRating = random.nextBoolean();
         String sort = byRating ? "vote_average.desc" : "popularity.desc";
-        int minCount = byRating ? 500 : 200;
-        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService().discoverMovies(
-                BuildConfig.TMDB_API_KEY, sort, 6.5f, minCount,
-                String.valueOf(genreId), null, null, false, randomPage(round, 3));
-        return new Job(call, laneHandler(Category.GENRE, "Top " + Genres.name(genreId) + " picks for you", 0));
+
+        Call<TmdbMovieResponseDto> call;
+        if (tv) {
+            call = api().discoverTv(KEY, sort, 6.8f, byRating ? 200 : 100,
+                    String.valueOf(tvGenre), null, null, randomPage(round, 3));
+        } else {
+            call = api().discoverMovies(KEY, sort, 6.5f, byRating ? 500 : 200,
+                    String.valueOf(genreId), null, null, false, randomPage(round, 3));
+        }
+        String reason = "Top " + Genres.name(genreId) + (tv ? " series" : "") + " picks for you";
+        return new Job(call, laneHandler(Category.GENRE, reason, 0, tv));
     }
 
     private Job languageJob(String lang, int round, TasteProfile profile) {
-        List<Integer> genre = random.nextFloat() < 0.4f ? profile.sampleGenres(1) : new ArrayList<Integer>();
-        String genreParam = genre.isEmpty() ? null : String.valueOf(genre.get(0));
+        boolean tv = pickSeries();
+        Integer genre = random.nextFloat() < 0.4f ? firstOrNull(profile.sampleGenres(1)) : null;
+
+        String genreParam = null;
+        if (genre != null) {
+            if (tv) {
+                Integer tvGenre = Genres.toTvGenre(genre);
+                if (tvGenre != null) {
+                    genreParam = String.valueOf(tvGenre);
+                } else {
+                    genre = null;   // no TV equivalent: use the language alone
+                }
+            } else {
+                genreParam = String.valueOf(genre);
+            }
+        }
+
         String langName = Genres.languageName(lang);
-        String reason = genre.isEmpty()
-                ? "Top " + langName + " picks for you"
-                : "Top " + langName + " " + Genres.name(genre.get(0)) + " picks";
+        String reason = "Top " + langName + (genre != null ? " " + Genres.name(genre) : "")
+                + (tv ? " series" : "") + " picks";
 
         boolean byRating = random.nextBoolean();
         String sort = byRating ? "vote_average.desc" : "popularity.desc";
         int minCount = byRating ? 200 : 100;   // regional cinema has fewer votes
-        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService().discoverMovies(
-                BuildConfig.TMDB_API_KEY, sort, 6.5f, minCount,
-                genreParam, lang, null, false, randomPage(round, 3));
-        return new Job(call, laneHandler(Category.LANGUAGE, reason, 0));
+
+        Call<TmdbMovieResponseDto> call = tv
+                ? api().discoverTv(KEY, sort, 6.5f, minCount / 2, genreParam, lang, null, randomPage(round, 3))
+                : api().discoverMovies(KEY, sort, 6.5f, minCount, genreParam, lang, null, false, randomPage(round, 3));
+        return new Job(call, laneHandler(Category.LANGUAGE, reason, 0, tv));
     }
+
+    // ---- people lane (movies only: discover/tv has no person filter) ----
 
     /**
      * One slot per role so directors and actresses are never outvoted by actors.
@@ -205,13 +241,14 @@ public class CandidateFetcher {
         boolean byRating = random.nextBoolean();
         String sort = byRating ? "vote_average.desc" : "popularity.desc";
         int minCount = byRating ? 300 : 100;
-        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService().discoverMoviesByPerson(
-                BuildConfig.TMDB_API_KEY, String.valueOf(personId), sort, minCount, false, randomPage(round, 2));
+        Call<TmdbMovieResponseDto> call = api().discoverMoviesByPerson(
+                KEY, String.valueOf(personId), sort, minCount, false, randomPage(round, 2));
 
         return new Job(call, (r, results) -> {
             List<RecommendedMovie> mine = new ArrayList<>();
             for (TmdbMovieDto d : results) {
-                if (d == null || isTv(d)) continue;
+                if (d == null) continue;
+                d.setMediaType("movie");
                 mine.add(scorer.scorePerson(d, r.profile, personId, name, photo, affinity, reason));
             }
             // Cap per person so one actor can't flood the feed.
@@ -221,58 +258,100 @@ public class CandidateFetcher {
     }
 
     private Job wildcardJob(int genreId, int round) {
-        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService().discoverMovies(
-                BuildConfig.TMDB_API_KEY, "vote_average.desc", 7.0f, 1000,
+        Integer tvGenre = Genres.toTvGenre(genreId);
+        boolean tv = tvGenre != null && pickSeries();
+
+        Call<TmdbMovieResponseDto> call = tv
+                ? api().discoverTv(KEY, "vote_average.desc", 7.2f, 300,
+                String.valueOf(tvGenre), null, null, randomPage(round, 3))
+                : api().discoverMovies(KEY, "vote_average.desc", 7.0f, 1000,
                 String.valueOf(genreId), null, null, false, randomPage(round, 3));
-        return new Job(call, laneHandler(Category.WILDCARD, "Branch out: " + Genres.name(genreId), 0));
+        String reason = "Branch out: " + Genres.name(genreId) + (tv ? " series" : "");
+        return new Job(call, laneHandler(Category.WILDCARD, reason, 0, tv));
     }
 
     private Job classicJob(TasteProfile profile, int round) {
+        if (pickSeries()) {
+            Call<TmdbMovieResponseDto> call = api().getTopRatedTv(KEY, randomPage(round, 4));
+            return new Job(call, laneHandler(Category.CLASSIC, "Hall of Fame series", 0, true));
+        }
+
         String[] cutoffs = {"1999-12-31", "2009-12-31", "2015-12-31"};
         String cutoff = cutoffs[random.nextInt(cutoffs.length)];
 
-        List<Integer> genre = random.nextFloat() < 0.5f ? profile.sampleGenres(1) : new ArrayList<Integer>();
-        boolean withGenre = !genre.isEmpty();
-        String genreParam = withGenre ? String.valueOf(genre.get(0)) : null;
+        Integer genre = random.nextFloat() < 0.5f ? firstOrNull(profile.sampleGenres(1)) : null;
+        boolean withGenre = genre != null;
+        String genreParam = withGenre ? String.valueOf(genre) : null;
         float minVote = withGenre ? 7.3f : 7.8f;
         int minCount = withGenre ? 800 : 1000;
-        String reason = withGenre ? "Hall of Fame " + Genres.name(genre.get(0)) : "Hall of Fame classic";
+        String reason = withGenre ? "Hall of Fame " + Genres.name(genre) : "Hall of Fame classic";
 
-        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService().discoverMovies(
-                BuildConfig.TMDB_API_KEY, "vote_average.desc", minVote, minCount,
+        Call<TmdbMovieResponseDto> call = api().discoverMovies(
+                KEY, "vote_average.desc", minVote, minCount,
                 genreParam, null, cutoff, false, randomPage(round, 4));
-        return new Job(call, laneHandler(Category.CLASSIC, reason, 0));
+        return new Job(call, laneHandler(Category.CLASSIC, reason, 0, false));
     }
 
     /**
      * Well rated but not mainstream: high rating, vote count capped client-side.
      */
     private Job gemJob(TasteProfile profile, int round) {
-        List<Integer> genre = random.nextFloat() < 0.7f ? profile.sampleGenres(1) : new ArrayList<Integer>();
-        String genreParam = genre.isEmpty() ? null : String.valueOf(genre.get(0));
+        boolean tv = pickSeries();
+        Integer genre = random.nextFloat() < 0.7f ? firstOrNull(profile.sampleGenres(1)) : null;
+
+        String genreParam = null;
+        if (genre != null) {
+            if (tv) {
+                Integer tvGenre = Genres.toTvGenre(genre);
+                if (tvGenre != null) genreParam = String.valueOf(tvGenre);
+            } else {
+                genreParam = String.valueOf(genre);
+            }
+        }
         List<String> lang = random.nextFloat() < 0.35f ? profile.sampleLanguages(1) : new ArrayList<String>();
         String langParam = lang.isEmpty() ? null : lang.get(0);
+        int page = randomPage(round, 4) + 1;
 
-        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService().discoverMovies(
-                BuildConfig.TMDB_API_KEY, "vote_average.desc", 7.2f, 250,
-                genreParam, langParam, null, false, randomPage(round, 4) + 1);
-        return new Job(call, laneHandler(Category.GEM, "Hidden gem", 2500));
+        Call<TmdbMovieResponseDto> call = tv
+                ? api().discoverTv(KEY, "vote_average.desc", 7.5f, 100, genreParam, langParam, null, page)
+                : api().discoverMovies(KEY, "vote_average.desc", 7.2f, 250, genreParam, langParam, null, false, page);
+        return new Job(call, laneHandler(Category.GEM, tv ? "Hidden gem series" : "Hidden gem", tv ? 1500 : 2500, tv));
     }
 
     private Job trendingJob() {
-        Call<TmdbMovieResponseDto> call = TmdbClient.getApiService().getTrendingMovies(BuildConfig.TMDB_API_KEY);
-        return new Job(call, laneHandler(Category.TRENDING, "Trending right now", 0));
+        Call<TmdbMovieResponseDto> call = api().getTrendingMovies(KEY);
+        return new Job(call, laneHandler(Category.TRENDING, "Trending right now", 0, false));
+    }
+
+    private Job trendingSeriesJob() {
+        Call<TmdbMovieResponseDto> call = api().getTrendingTv(KEY);
+        return new Job(call, laneHandler(Category.TRENDING, "Trending series", 0, true));
     }
 
     // ---------------------------------------------------------------- helpers
 
+    private TmdbApiService api() {
+        return TmdbClient.getApiService();
+    }
+
+    private boolean pickSeries() {
+        return random.nextFloat() < scorer.getConfig().seriesShare;
+    }
+
+    private static Integer firstOrNull(List<Integer> list) {
+        return list.isEmpty() ? null : list.get(0);
+    }
+
     /**
-     * Scores every movie of the response for a lane. maxVotes > 0 drops over-popular titles.
+     * Stamps the media type and scores every title of the response for a lane. maxVotes > 0 drops over-popular titles.
      */
-    private ResultHandler laneHandler(final Category category, final String reason, final int maxVotes) {
+    private ResultHandler laneHandler(final Category category, final String reason,
+                                      final int maxVotes, final boolean tv) {
+        final String type = tv ? "tv" : "movie";
         return (round, results) -> {
             for (TmdbMovieDto d : results) {
-                if (d == null || isTv(d)) continue;
+                if (d == null) continue;
+                d.setMediaType(type);
                 if (maxVotes > 0 && d.getVoteCount() > maxVotes) continue;
                 round.out.add(scorer.scoreStandalone(d, round.profile, category, reason));
             }
@@ -284,10 +363,6 @@ public class CandidateFetcher {
      */
     private int randomPage(int round, int basePages) {
         return 1 + random.nextInt(Math.min(12, basePages + round * 2));
-    }
-
-    private static boolean isTv(TmdbMovieDto d) {
-        return "tv".equalsIgnoreCase(d.getMediaType());
     }
 
     private void enqueue(final Round round, final Job job) {

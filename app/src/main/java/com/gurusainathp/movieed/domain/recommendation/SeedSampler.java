@@ -8,7 +8,7 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * Picks which loved/liked movies drive the "Because you loved X" lane.
+ * Picks which loved/liked titles drive the "Because you loved X" lane.
  */
 public class SeedSampler {
 
@@ -23,23 +23,39 @@ public class SeedSampler {
     }
 
     /**
-     * Weighted sampling without replacement (loves and recent movies are likelier than likes
-     * and old ones). Seeds in {@code exclude} are skipped so each refill round uses different
-     * ones; when every seed has been used, {@code exclude} is cleared and the cycle restarts.
+     * Movies only (used by screens that show movie rows, like Home).
      */
     public List<MovieEntity> sampleMovieSeeds(TasteProfile profile, int count, Set<Integer> exclude) {
+        return sampleMovieSeeds(profile, count, exclude, false);
+    }
+
+    /**
+     * Weighted sampling without replacement (loves and recent titles are likelier than likes
+     * and old ones). Seeds in {@code exclude} are skipped so each refill round uses different
+     * ones; when every seed has been used, {@code exclude} is cleared and the cycle restarts.
+     *
+     * @param includeSeries true to also use loved/liked series as seeds
+     */
+    public List<MovieEntity> sampleMovieSeeds(TasteProfile profile, int count, Set<Integer> exclude,
+                                              boolean includeSeries) {
         List<MovieEntity> result = new ArrayList<>();
-        if (profile == null || profile.positiveSeeds.isEmpty() || count <= 0) return result;
+        if (profile == null || count <= 0) return result;
+
+        List<MovieEntity> eligible = new ArrayList<>();
+        for (MovieEntity m : profile.positiveSeeds) {
+            if (includeSeries || !m.isTv()) eligible.add(m);
+        }
+        if (eligible.isEmpty()) return result;
 
         List<MovieEntity> pool = new ArrayList<>();
-        for (MovieEntity m : profile.positiveSeeds) {
+        for (MovieEntity m : eligible) {
             if (exclude == null || !exclude.contains(m.getTmdbId())) {
                 pool.add(m);
             }
         }
         if (pool.isEmpty()) {
             if (exclude != null) exclude.clear();
-            pool.addAll(profile.positiveSeeds);
+            pool.addAll(eligible);
         }
 
         int target = Math.min(count, pool.size());

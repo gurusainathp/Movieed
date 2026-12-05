@@ -129,6 +129,10 @@ public class TmdbMovieDto {
         return mediaType;
     }
 
+    public void setMediaType(String mediaType) {
+        this.mediaType = mediaType;
+    }
+
     public List<Integer> getGenreIds() {
         return genreIds;
     }

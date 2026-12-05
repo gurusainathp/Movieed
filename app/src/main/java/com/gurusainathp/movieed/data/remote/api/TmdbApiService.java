@@ -155,4 +155,16 @@ public interface TmdbApiService {
             @Query("include_adult") Boolean includeAdult,
             @Query("page") Integer page
     );
+
+    @GET("discover/tv")
+    Call<TmdbMovieResponseDto> discoverTv(
+            @Query("api_key") String apiKey,
+            @Query("sort_by") String sortBy,
+            @Query("vote_average.gte") Float voteAverageGte,
+            @Query("vote_count.gte") Integer voteCountGte,
+            @Query("with_genres") String withGenres,
+            @Query("with_original_language") String withOriginalLanguage,
+            @Query("first_air_date.lte") String firstAirDateLte,
+            @Query("page") Integer page
+    );
 }

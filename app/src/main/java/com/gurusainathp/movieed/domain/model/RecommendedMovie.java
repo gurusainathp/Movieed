@@ -24,6 +24,8 @@ public class RecommendedMovie {
     private int sourceId = -1;
     private String sourceName;
 
+    private boolean sourceIsTv = false;
+
     public RecommendedMovie(TmdbMovieDto movie, float score, List<String> reasons) {
         this(movie, score, reasons, null, Category.PERSONAL, SourceType.NONE, -1, null);
     }
@@ -112,5 +114,13 @@ public class RecommendedMovie {
         if (reason != null && !reasons.contains(reason)) {
             reasons.add(reason);
         }
+    }
+
+    public boolean isSourceTv() {
+        return sourceIsTv;
+    }
+
+    public void setSourceIsTv(boolean sourceIsTv) {
+        this.sourceIsTv = sourceIsTv;
     }
 }
