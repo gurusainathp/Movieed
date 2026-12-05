@@ -137,7 +137,7 @@
 
                 </LinearLayout>
 
-                <!-- Right Movie Poster Card with Reason Text below -->
+                <!-- Right Poster Card: reason overlaid on a soft gradient (replaces the old card block) -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/card_explore_reason"
                     android:layout_width="110dp"
@@ -147,45 +147,79 @@
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackground"
                     app:cardBackgroundColor="@color/movieed_surface"
-                    app:cardCornerRadius="14dp"
-                    app:cardElevation="6dp"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="8dp"
                     app:strokeColor="@color/movieed_border"
                     app:strokeWidth="1dp">
 
-                    <LinearLayout
+                    <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical">
+                        android:layout_height="wrap_content">
 
                         <com.google.android.material.imageview.ShapeableImageView
                             android:id="@+id/iv_details_poster"
                             android:layout_width="match_parent"
-                            android:layout_height="160dp"
+                            android:layout_height="168dp"
                             android:background="@color/movieed_surface_elevated"
                             android:contentDescription="@null"
                             android:scaleType="centerCrop"
                             tools:src="@tools:sample/backgrounds/scenic" />
 
+                        <!-- Bottom fade behind the caption -->
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="104dp"
+                            android:layout_gravity="bottom"
+                            android:background="@drawable/bg_explore_reason_scrim" />
+
+                        <!-- Reason caption (text and visibility still set from code) -->
                         <TextView
                             android:id="@+id/tv_explore_reason_text"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_gravity="bottom"
                             android:ellipsize="end"
-                            android:gravity="center"
-                            android:maxLines="3"
-                            android:padding="8dp"
-                            android:textColor="@color/movieed_primary"
+                            android:gravity="start"
+                            android:lineSpacingExtra="1dp"
+                            android:maxLines="4"
+                            android:paddingBottom="10dp"
+                            android:paddingHorizontal="10dp"
+                            android:shadowColor="#80000000"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="4"
+                            android:textColor="#FFFFFF"
                             android:textSize="11sp"
                             android:textStyle="bold"
                             android:visibility="gone"
                             tools:text="Because you loved Inception"
                             tools:visibility="visible" />
 
-                    </LinearLayout>
+                        <!-- Small "tap to open" hint; touches pass through to the card -->
+                        <com.google.android.material.card.MaterialCardView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="top|end"
+                            android:layout_margin="8dp"
+                            app:cardBackgroundColor="#66000000"
+                            app:cardCornerRadius="11dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:importantForAccessibility="no"
+                                android:text="↗"
+                                android:textColor="#FFFFFF"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </com.google.android.material.card.MaterialCardView>
+
+                    </FrameLayout>
 
                 </com.google.android.material.card.MaterialCardView>
-
             </LinearLayout>
 
             <!-- ============ STATS BAR: Runtime, Rating, Vote Count ============ -->

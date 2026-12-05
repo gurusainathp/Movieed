@@ -202,15 +202,15 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 }
             }
 
-            // Poster
+            // Reason Image / Poster (Shows actor/director photo for People lane, seed poster for Personal lane, or movie poster)
             if (ivPoster != null) {
-                String posterPath = movie.getPosterPath();
-                if (posterPath == null && item.getReasonPosterPath() != null) {
-                    posterPath = item.getReasonPosterPath();
+                String imagePath = item.getReasonPosterPath();
+                if (imagePath == null) {
+                    imagePath = movie.getPosterPath();
                 }
-                if (posterPath != null) {
+                if (imagePath != null) {
                     Glide.with(itemView.getContext())
-                            .load("https://image.tmdb.org/t/p/w500" + posterPath)
+                            .load("https://image.tmdb.org/t/p/w500" + imagePath)
                             .into(ivPoster);
                 }
             }
