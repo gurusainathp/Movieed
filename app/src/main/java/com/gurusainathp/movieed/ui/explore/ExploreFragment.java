@@ -150,7 +150,7 @@ public class ExploreFragment extends Fragment implements ExploreAdapter.OnExplor
                     item.getSourceId(),
                     item.getSourceName(),
                     item.getReasonPosterPath(),
-                    false
+                    item.isSourceTv()
             );
         } else if (item.getMovie() != null) {
             boolean isTv = "tv".equals(item.getMovie().getMediaType());

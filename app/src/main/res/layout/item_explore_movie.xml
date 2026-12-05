@@ -1,26 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/movieed_background">
 
+    <!-- Full-bleed backdrop background -->
     <ImageView
-        android:id="@+id/iv_explore_backdrop"
+        android:id="@+id/iv_backdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@color/movieed_surface_elevated"
         android:contentDescription="@null"
         android:scaleType="centerCrop"
-        android:background="@color/movieed_surface_elevated"
         tools:src="@tools:sample/backgrounds/scenic" />
 
-    <!-- Gradient overlay for readability -->
+    <!-- Dark backdrop dim layer -->
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#B30F1015" />
+        android:alpha="0.75"
+        android:background="@color/movieed_background" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -32,15 +33,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
-            android:paddingTop="50dp">
+            android:paddingTop="30dp">
 
-            <!-- Movie Info Header + Reason Poster Box -->
+            <!-- Movie Info Header with Poster on the Right -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="top"
                 android:orientation="horizontal"
-                android:gravity="top">
+                android:paddingHorizontal="20dp">
 
                 <!-- Left Details (Clickable to open details) -->
                 <LinearLayout
@@ -48,22 +49,62 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
                     android:clickable="true"
                     android:focusable="true"
-                    android:background="?attr/selectableItemBackground">
+                    android:background="?attr/selectableItemBackground"
+                    android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/tv_explore_title"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tv_details_type_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_unselected_filter"
+                            android:letterSpacing="0.1"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp"
+                            android:textAllCaps="true"
+                            android:textColor="@color/movieed_primary"
+                            android:textSize="10sp"
+                            android:textStyle="bold"
+                            tools:text="SERIES" />
+
+                        <TextView
+                            android:id="@+id/tv_details_status_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_unselected_filter"
+                            android:letterSpacing="0.1"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp"
+                            android:textAllCaps="true"
+                            android:textColor="@color/movieed_primary"
+                            android:textSize="10sp"
+                            android:textStyle="bold"
+                            android:visibility="gone"
+                            tools:text="COMPLETED"
+                            tools:visibility="visible" />
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_details_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
                         android:textColor="@color/movieed_text_primary"
                         android:textSize="26sp"
                         android:textStyle="bold"
                         tools:text="Oppenheimer" />
 
                     <TextView
-                        android:id="@+id/tv_explore_year"
+                        android:id="@+id/tv_details_year"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
@@ -72,87 +113,239 @@
                         android:textStyle="bold"
                         tools:text="2023" />
 
-                    <TextView
-                        android:id="@+id/tv_explore_rating"
-                        android:layout_width="wrap_content"
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/cg_movie_genres"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textColor="@color/movieed_accent"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        tools:text="★ 8.9" />
+                        android:layout_marginTop="8dp"
+                        android:clipToPadding="false"
+                        android:orientation="horizontal"
+                        android:visibility="gone"
+                        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                        tools:listitem="@layout/item_genre_badge" />
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rv_movie_providers"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:clipToPadding="false"
+                        android:orientation="horizontal"
+                        android:visibility="gone"
+                        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                        tools:listitem="@layout/item_provider" />
 
                 </LinearLayout>
 
-                <!-- Right Reason Badge Card with Poster (Clickable to jump to context) -->
+                <!-- Right Movie Poster Card with Reason Text below -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/card_explore_reason"
-                    android:layout_width="120dp"
+                    android:layout_width="110dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
+                    android:layout_marginStart="14dp"
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackground"
                     app:cardBackgroundColor="@color/movieed_surface"
-                    app:cardCornerRadius="12dp"
-                    app:cardElevation="4dp"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="6dp"
                     app:strokeColor="@color/movieed_border"
                     app:strokeWidth="1dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:gravity="center_horizontal">
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
 
                         <com.google.android.material.imageview.ShapeableImageView
-                            android:id="@+id/iv_explore_reason_poster"
+                            android:id="@+id/iv_details_poster"
                             android:layout_width="match_parent"
                             android:layout_height="160dp"
+                            android:background="@color/movieed_surface_elevated"
                             android:contentDescription="@null"
                             android:scaleType="centerCrop"
-                            android:background="@color/movieed_surface_elevated"
-                            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium"
                             tools:src="@tools:sample/backgrounds/scenic" />
 
                         <TextView
                             android:id="@+id/tv_explore_reason_text"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:padding="8dp"
+                            android:ellipsize="end"
                             android:gravity="center"
                             android:maxLines="3"
-                            android:ellipsize="end"
+                            android:padding="8dp"
                             android:textColor="@color/movieed_primary"
                             android:textSize="11sp"
                             android:textStyle="bold"
-                            tools:text="Because you loved Inception" />
+                            android:visibility="gone"
+                            tools:text="Because you loved Inception"
+                            tools:visibility="visible" />
 
                     </LinearLayout>
+
                 </com.google.android.material.card.MaterialCardView>
 
             </LinearLayout>
+
+            <!-- ============ STATS BAR: Runtime, Rating, Vote Count ============ -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="24dp"
+                android:background="@color/movieed_border" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingVertical="16dp">
+
+                <!-- Runtime -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_stat_runtime"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/movieed_primary"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        tools:text="2h 42m" />
+
+                    <TextView
+                        android:id="@+id/tv_label_runtime"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:letterSpacing="0.08"
+                        android:text="RUNTIME"
+                        android:textColor="@color/movieed_text_secondary"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="28dp"
+                    android:background="@color/movieed_border" />
+
+                <!-- Rating -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_stat_rating"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/movieed_accent"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        tools:text="★ 8.9" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:letterSpacing="0.08"
+                        android:text="RATING"
+                        android:textColor="@color/movieed_text_secondary"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="28dp"
+                    android:background="@color/movieed_border" />
+
+                <!-- Vote Count -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tv_stat_votes"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/movieed_primary"
+                        android:textSize="20sp"
+                        android:textStyle="bold"
+                        tools:text="650K" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:letterSpacing="0.08"
+                        android:text="VOTES"
+                        android:textColor="@color/movieed_text_secondary"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginHorizontal="20dp"
+                android:background="@color/movieed_border" />
 
             <!-- Synopsis Section -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="28dp"
+                android:letterSpacing="0.12"
                 android:text="SYNOPSIS"
                 android:textColor="@color/movieed_primary"
                 android:textSize="12sp"
-                android:letterSpacing="0.1"
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tv_explore_overview"
+                android:id="@+id/tv_details_overview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:justificationMode="inter_word"
                 android:lineSpacingExtra="4dp"
+                android:maxLines="4"
                 android:textColor="@color/movieed_text_primary"
                 android:textSize="14sp"
                 tools:text="The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb." />
+
+            <TextView
+                android:id="@+id/tv_read_more"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="4dp"
+                android:background="?attr/selectableItemBackground"
+                android:paddingVertical="8dp"
+                android:text="Read More"
+                android:textColor="@color/movieed_accent"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

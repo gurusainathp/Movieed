@@ -150,6 +150,7 @@ public class ExploreViewModel extends AndroidViewModel {
 
         if (planner.remaining() < config.refillThreshold && !roundInFlight) {
             startRound(false);
+            startRound(false);
         }
     }
 
@@ -157,7 +158,7 @@ public class ExploreViewModel extends AndroidViewModel {
         roundInFlight = true;
         final long id = requestId;
 
-        List<MovieEntity> seeds = seedSampler.sampleMovieSeeds(profile, config.seedsPerRound, usedSeedIds);
+        List<MovieEntity> seeds = seedSampler.sampleMovieSeeds(profile, config.seedsPerRound, usedSeedIds, true);
         for (MovieEntity seed : seeds) {
             usedSeedIds.add(seed.getTmdbId());
         }
@@ -218,7 +219,8 @@ public class ExploreViewModel extends AndroidViewModel {
                 System.currentTimeMillis(),
                 genreString,
                 dto.getOriginalLanguage(),
-                dto.getVoteAverage()
+                dto.getVoteAverage(),
+                "tv".equalsIgnoreCase(dto.getMediaType())
         );
     }
 }

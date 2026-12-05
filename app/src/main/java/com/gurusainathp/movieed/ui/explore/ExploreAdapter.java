@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -15,8 +16,11 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.gurusainathp.movieed.R;
 import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
+import com.gurusainathp.movieed.data.remote.dto.TmdbGenreDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.domain.model.RecommendedMovie;
+import com.gurusainathp.movieed.domain.util.GenreMapper;
+import com.gurusainathp.movieed.ui.movie.GenreBadgeAdapter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,72 +83,210 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
         private final View layoutHeaderDetails;
         private final View cardReason;
         private final ImageView ivBackdrop;
+        private final ShapeableImageView ivPoster;
+        private final TextView tvTypeBadge;
+        private final TextView tvStatusBadge;
         private final TextView tvTitle;
         private final TextView tvYear;
-        private final TextView tvRating;
-        private final TextView tvOverview;
-        private final ShapeableImageView ivReasonPoster;
+        private final RecyclerView cgGenres;
+        private final GenreBadgeAdapter genreAdapter;
         private final TextView tvReasonText;
+        private final TextView tvStatRuntime;
+        private final TextView tvLabelRuntime;
+        private final TextView tvStatRating;
+        private final TextView tvStatVotes;
+        private final TextView tvOverview;
+        private final TextView tvReadMore;
         private final MaterialButton btnWatchlist;
         private final MaterialButton btnRate;
+        private boolean isOverviewExpanded = false;
 
         ExploreViewHolder(@NonNull View itemView) {
             super(itemView);
             layoutHeaderDetails = itemView.findViewById(R.id.layout_explore_header_details);
             cardReason = itemView.findViewById(R.id.card_explore_reason);
-            ivBackdrop = itemView.findViewById(R.id.iv_explore_backdrop);
-            tvTitle = itemView.findViewById(R.id.tv_explore_title);
-            tvYear = itemView.findViewById(R.id.tv_explore_year);
-            tvRating = itemView.findViewById(R.id.tv_explore_rating);
-            tvOverview = itemView.findViewById(R.id.tv_explore_overview);
-            ivReasonPoster = itemView.findViewById(R.id.iv_explore_reason_poster);
+            ivBackdrop = itemView.findViewById(R.id.iv_backdrop);
+            ivPoster = itemView.findViewById(R.id.iv_details_poster);
+            tvTypeBadge = itemView.findViewById(R.id.tv_details_type_badge);
+            tvStatusBadge = itemView.findViewById(R.id.tv_details_status_badge);
+            tvTitle = itemView.findViewById(R.id.tv_details_title);
+            tvYear = itemView.findViewById(R.id.tv_details_year);
+            cgGenres = itemView.findViewById(R.id.cg_movie_genres);
             tvReasonText = itemView.findViewById(R.id.tv_explore_reason_text);
+
+            tvStatRuntime = itemView.findViewById(R.id.tv_stat_runtime);
+            tvLabelRuntime = itemView.findViewById(R.id.tv_label_runtime);
+            tvStatRating = itemView.findViewById(R.id.tv_stat_rating);
+            tvStatVotes = itemView.findViewById(R.id.tv_stat_votes);
+
+            tvOverview = itemView.findViewById(R.id.tv_details_overview);
+            tvReadMore = itemView.findViewById(R.id.tv_read_more);
+
             btnWatchlist = itemView.findViewById(R.id.btn_action_watchlist);
             btnRate = itemView.findViewById(R.id.btn_action_rate);
+
+            if (cgGenres != null) {
+                genreAdapter = new GenreBadgeAdapter();
+                cgGenres.setLayoutManager(new LinearLayoutManager(itemView.getContext(), LinearLayoutManager.HORIZONTAL, false));
+                cgGenres.setAdapter(genreAdapter);
+            } else {
+                genreAdapter = null;
+            }
+
+            if (tvReadMore != null && tvOverview != null) {
+                tvReadMore.setOnClickListener(v -> {
+                    isOverviewExpanded = !isOverviewExpanded;
+                    if (isOverviewExpanded) {
+                        tvOverview.setMaxLines(Integer.MAX_VALUE);
+                        tvReadMore.setText("Read Less");
+                    } else {
+                        tvOverview.setMaxLines(4);
+                        tvReadMore.setText("Read More");
+                    }
+                });
+            }
         }
 
         void bind(RecommendedMovie item) {
             if (item == null || item.getMovie() == null) return;
             TmdbMovieDto movie = item.getMovie();
 
-            tvTitle.setText(movie.getTitle());
+            boolean isTv = "tv".equalsIgnoreCase(movie.getMediaType());
 
+            // Type Badge
+            if (tvTypeBadge != null) {
+                tvTypeBadge.setText(isTv ? "Series" : "Movie");
+            }
+
+            // Status Badge
+            updateStatusBadge(movie.getStatus(), isTv);
+
+            // Title
+            if (tvTitle != null) {
+                tvTitle.setText(movie.getTitle());
+            }
+
+            // Release Year
             String releaseDate = movie.getReleaseDate();
             if (releaseDate != null && releaseDate.length() >= 4) {
-                tvYear.setText(releaseDate.substring(0, 4));
-                tvYear.setVisibility(View.VISIBLE);
-            } else {
+                if (tvYear != null) {
+                    tvYear.setText(releaseDate.substring(0, 4));
+                    tvYear.setVisibility(View.VISIBLE);
+                }
+            } else if (tvYear != null) {
                 tvYear.setVisibility(View.GONE);
             }
 
-            if (movie.getVoteAverage() > 0) {
-                tvRating.setText("★ " + String.format(Locale.US, "%.1f", movie.getVoteAverage()));
-                tvRating.setVisibility(View.VISIBLE);
-            } else {
-                tvRating.setVisibility(View.GONE);
+            // Genres
+            if (cgGenres != null && genreAdapter != null) {
+                List<String> genreNames = new ArrayList<>();
+                if (movie.getGenres() != null && !movie.getGenres().isEmpty()) {
+                    for (TmdbGenreDto genre : movie.getGenres()) {
+                        if (genre != null) {
+                            genreNames.add(GenreMapper.getGenreName(genre.getId()));
+                        }
+                    }
+                } else if (movie.getGenreIds() != null && !movie.getGenreIds().isEmpty()) {
+                    for (Integer gId : movie.getGenreIds()) {
+                        if (gId != null) {
+                            genreNames.add(GenreMapper.getGenreName(gId));
+                        }
+                    }
+                }
+
+                if (!genreNames.isEmpty()) {
+                    genreAdapter.setGenres(genreNames);
+                    cgGenres.setVisibility(View.VISIBLE);
+                } else {
+                    cgGenres.setVisibility(View.GONE);
+                }
             }
 
-            tvOverview.setText(movie.getOverview());
-
-            if (movie.getBackdropPath() != null) {
-                Glide.with(itemView.getContext())
-                        .load("https://image.tmdb.org/t/p/w780" + movie.getBackdropPath())
-                        .into(ivBackdrop);
-            } else if (movie.getPosterPath() != null) {
-                Glide.with(itemView.getContext())
-                        .load("https://image.tmdb.org/t/p/w780" + movie.getPosterPath())
-                        .into(ivBackdrop);
+            // Poster
+            if (ivPoster != null) {
+                String posterPath = movie.getPosterPath();
+                if (posterPath == null && item.getReasonPosterPath() != null) {
+                    posterPath = item.getReasonPosterPath();
+                }
+                if (posterPath != null) {
+                    Glide.with(itemView.getContext())
+                            .load("https://image.tmdb.org/t/p/w500" + posterPath)
+                            .into(ivPoster);
+                }
             }
 
-            tvReasonText.setText(item.getPrimaryReason());
-
-            String reasonPoster = item.getReasonPosterPath();
-            if (reasonPoster != null) {
-                Glide.with(itemView.getContext())
-                        .load("https://image.tmdb.org/t/p/w185" + reasonPoster)
-                        .into(ivReasonPoster);
+            // Reason Text (Overlay on poster if present)
+            if (tvReasonText != null) {
+                String primaryReason = item.getPrimaryReason();
+                if (primaryReason != null && !primaryReason.isEmpty() && !"Recommended for you".equalsIgnoreCase(primaryReason)) {
+                    tvReasonText.setText(primaryReason);
+                    tvReasonText.setVisibility(View.VISIBLE);
+                } else {
+                    tvReasonText.setVisibility(View.GONE);
+                }
             }
 
+            // Stats Bar
+            if (tvStatRuntime != null) {
+                if (isTv) {
+                    if (tvLabelRuntime != null) tvLabelRuntime.setText("EPISODES");
+                    int episodes = movie.getNumberOfEpisodes();
+                    if (episodes > 0) {
+                        tvStatRuntime.setText(String.valueOf(episodes));
+                    } else {
+                        tvStatRuntime.setText("—");
+                    }
+                } else {
+                    if (tvLabelRuntime != null) tvLabelRuntime.setText("RUNTIME");
+                    int runtime = movie.getRuntime();
+                    if (runtime > 0) {
+                        int hrs = runtime / 60;
+                        int mins = runtime % 60;
+                        tvStatRuntime.setText(hrs > 0 ? (hrs + "h " + mins + "m") : (mins + "m"));
+                    } else {
+                        tvStatRuntime.setText("—");
+                    }
+                }
+            }
+
+            double voteAvg = movie.getVoteAverage();
+            if (tvStatRating != null) {
+                tvStatRating.setText(voteAvg > 0 ? ("★ " + String.format(Locale.US, "%.1f", voteAvg)) : "—");
+            }
+
+            if (tvStatVotes != null) {
+                tvStatVotes.setText(formatVoteCount(movie.getVoteCount()));
+            }
+
+            // Overview & Read More
+            if (tvOverview != null) {
+                if (movie.getOverview() != null && !movie.getOverview().isEmpty()) {
+                    tvOverview.setText(movie.getOverview());
+                    if (tvReadMore != null) {
+                        tvReadMore.setVisibility(View.VISIBLE);
+                    }
+                } else {
+                    tvOverview.setText("No overview available.");
+                    if (tvReadMore != null) {
+                        tvReadMore.setVisibility(View.GONE);
+                    }
+                }
+            }
+
+            // Backdrop
+            if (ivBackdrop != null) {
+                if (movie.getBackdropPath() != null) {
+                    Glide.with(itemView.getContext())
+                            .load("https://image.tmdb.org/t/p/w780" + movie.getBackdropPath())
+                            .into(ivBackdrop);
+                } else if (movie.getPosterPath() != null) {
+                    Glide.with(itemView.getContext())
+                            .load("https://image.tmdb.org/t/p/w780" + movie.getPosterPath())
+                            .into(ivBackdrop);
+                }
+            }
+
+            // Watchlist & Rate buttons
             MovieLogEntity currentLog = logsMap != null ? logsMap.get((long) movie.getId()) : null;
 
             if (currentLog != null) {
@@ -210,6 +352,49 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                     actionListener.onRateClick(movie, currentLog);
                 }
             });
+        }
+
+        private void updateStatusBadge(String rawStatus, boolean isTv) {
+            if (tvStatusBadge == null) return;
+
+            if (rawStatus == null || rawStatus.trim().isEmpty() || !isTv) {
+                tvStatusBadge.setVisibility(View.GONE);
+                return;
+            }
+
+            String status = rawStatus.trim().toLowerCase();
+            String label;
+            int textColor;
+
+            if (status.contains("ended")) {
+                label = "COMPLETED";
+                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_status_completed);
+            } else if (status.contains("cancel")) {
+                label = "CANCELLED";
+                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_status_cancelled);
+            } else if (status.contains("returning") || status.contains("airing") || status.contains("ongoing")) {
+                label = "AIRING";
+                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_status_airing);
+            } else if (status.contains("production") || status.contains("pilot") || status.contains("plan")) {
+                label = "IN PRODUCTION";
+                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_status_production);
+            } else {
+                label = rawStatus.toUpperCase();
+                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_text_secondary);
+            }
+
+            tvStatusBadge.setText(label);
+            tvStatusBadge.setTextColor(textColor);
+            tvStatusBadge.setVisibility(View.VISIBLE);
+        }
+
+        private String formatVoteCount(int count) {
+            if (count >= 1000000) {
+                return String.format(Locale.US, "%.1fM", count / 1000000.0);
+            } else if (count >= 1000) {
+                return String.format(Locale.US, "%dK", count / 1000);
+            }
+            return count > 0 ? String.valueOf(count) : "—";
         }
     }
 }
