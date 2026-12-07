@@ -229,12 +229,21 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
             // Stats Bar
             if (tvStatRuntime != null) {
                 if (isTv) {
-                    if (tvLabelRuntime != null) tvLabelRuntime.setText("EPISODES");
                     int episodes = movie.getNumberOfEpisodes();
                     if (episodes > 0) {
+                        if (tvLabelRuntime != null) tvLabelRuntime.setText("EPISODES");
                         tvStatRuntime.setText(String.valueOf(episodes));
                     } else {
-                        tvStatRuntime.setText("—");
+                        int runtime = movie.getRuntime();
+                        if (runtime > 0) {
+                            if (tvLabelRuntime != null) tvLabelRuntime.setText("RUNTIME");
+                            int hrs = runtime / 60;
+                            int mins = runtime % 60;
+                            tvStatRuntime.setText(hrs > 0 ? (hrs + "h " + mins + "m") : (mins + "m"));
+                        } else {
+                            if (tvLabelRuntime != null) tvLabelRuntime.setText("EPISODES");
+                            tvStatRuntime.setText("—");
+                        }
                     }
                 } else {
                     if (tvLabelRuntime != null) tvLabelRuntime.setText("RUNTIME");

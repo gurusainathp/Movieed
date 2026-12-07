@@ -46,7 +46,7 @@ public class CandidateFetcher {
         void handle(Round round, List<TmdbMovieDto> results);
     }
 
-    private static final long ROUND_TIMEOUT_MS = 4000L;
+    private static final long ROUND_TIMEOUT_MS = 10000L;
     private static final String KEY = BuildConfig.TMDB_API_KEY;
 
     private static final int ROLE_CAST = 0;

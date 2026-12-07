@@ -8,10 +8,12 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Observer;
 
+import com.gurusainathp.movieed.BuildConfig;
 import com.gurusainathp.movieed.data.local.entity.MovieCreditEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
+import com.gurusainathp.movieed.data.remote.api.TmdbClient;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.data.repository.CreditsRepository;
 import com.gurusainathp.movieed.data.repository.MovieRepository;
@@ -22,6 +24,7 @@ import com.gurusainathp.movieed.domain.recommendation.RecommendationConfig;
 import com.gurusainathp.movieed.domain.recommendation.SeedSampler;
 import com.gurusainathp.movieed.domain.recommendation.TasteProfile;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -29,6 +32,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import retrofit2.Response;
 
 /**
  * Flow: fetch a round of candidates from many lanes -> FeedPlanner pools them ->
@@ -46,6 +53,7 @@ public class ExploreViewModel extends AndroidViewModel {
     private final FeedPlanner planner;
     private final SeedSampler seedSampler;
     private final CandidateFetcher fetcher;
+    private final ExecutorService enrichmentExecutor = Executors.newFixedThreadPool(3);
 
     private final MutableLiveData<List<RecommendedMovie>> exploreFeed = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
@@ -105,6 +113,7 @@ public class ExploreViewModel extends AndroidViewModel {
     protected void onCleared() {
         super.onCleared();
         fetcher.cancelAll();
+        enrichmentExecutor.shutdownNow();
         creditsRepository.getAllCredits().removeObserver(creditsObserver);
     }
 
@@ -185,11 +194,77 @@ public class ExploreViewModel extends AndroidViewModel {
     private int appendBatch(int n) {
         List<RecommendedMovie> batch = planner.nextBatch(n, profile);
         if (!batch.isEmpty()) {
+            enrichBatchRuntimes(batch);
             feed.addAll(batch);
             exploreFeed.setValue(new ArrayList<>(feed));
             viewState.setValue(ExploreViewState.CONTENT);
         }
         return batch.size();
+    }
+
+    private void enrichBatchRuntimes(List<RecommendedMovie> batch) {
+        if (batch == null || batch.isEmpty()) return;
+
+        final List<RecommendedMovie> itemsToEnrich = new ArrayList<>(batch);
+
+        enrichmentExecutor.execute(() -> {
+            boolean updatedAny = false;
+            for (RecommendedMovie item : itemsToEnrich) {
+                if (item == null || item.getMovie() == null) continue;
+                TmdbMovieDto dto = item.getMovie();
+
+                // 1. Check local Room DB cache
+                MovieEntity entity = repository.getMovieByTmdbIdSync(dto.getId());
+                if (entity != null) {
+                    if (entity.getRuntime() > 0 && dto.getRuntime() == 0) {
+                        dto.setRuntime(entity.getRuntime());
+                        updatedAny = true;
+                    }
+                    if (entity.isTv()) {
+                        dto.setMediaType("tv");
+                    }
+                }
+
+                // 2. Fetch missing runtime/episodes from TMDB API details
+                boolean isTv = "tv".equalsIgnoreCase(dto.getMediaType());
+                if (dto.getRuntime() <= 0 && dto.getNumberOfEpisodes() <= 0) {
+                    try {
+                        Response<TmdbMovieDto> response = (isTv
+                                ? TmdbClient.getApiService().getTvDetails(dto.getId(), BuildConfig.TMDB_API_KEY)
+                                : TmdbClient.getApiService().getMovieDetails(dto.getId(), BuildConfig.TMDB_API_KEY)
+                        ).execute();
+
+                        if (!response.isSuccessful() || response.body() == null) {
+                            response = (isTv
+                                    ? TmdbClient.getApiService().getMovieDetails(dto.getId(), BuildConfig.TMDB_API_KEY)
+                                    : TmdbClient.getApiService().getTvDetails(dto.getId(), BuildConfig.TMDB_API_KEY)
+                            ).execute();
+                        }
+
+                        if (response.isSuccessful() && response.body() != null) {
+                            TmdbMovieDto details = response.body();
+                            if (details.getRuntime() > 0) {
+                                dto.setRuntime(details.getRuntime());
+                                updatedAny = true;
+                            }
+                            if (details.getNumberOfEpisodes() > 0) {
+                                dto.setNumberOfEpisodes(details.getNumberOfEpisodes());
+                                updatedAny = true;
+                            }
+
+                            // Save to local Room DB
+                            repository.insertMovie(toEntity(dto));
+                        }
+                    } catch (IOException ignored) {
+                        // Skipping network error
+                    }
+                }
+            }
+
+            if (updatedAny) {
+                exploreFeed.postValue(new ArrayList<>(feed));
+            }
+        });
     }
 
     // ---------------------------------------------------------------- actions

@@ -67,6 +67,10 @@ public class MovieRepository {
         return movieDao.getMovieByTmdbId(tmdbId);
     }
 
+    public MovieEntity getMovieByTmdbIdSync(int tmdbId) {
+        return movieDao.getMovieByTmdbIdSync(tmdbId);
+    }
+
     public LiveData<List<MovieLogEntity>> getLogsForMovie(long movieId) {
         return movieLogDao.getLogsForMovie(movieId);
     }

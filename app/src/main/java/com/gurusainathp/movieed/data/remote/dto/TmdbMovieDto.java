@@ -165,6 +165,10 @@ public class TmdbMovieDto {
         return numberOfEpisodes;
     }
 
+    public void setNumberOfEpisodes(int numberOfEpisodes) {
+        this.numberOfEpisodes = numberOfEpisodes;
+    }
+
     public int getRuntime() {
         if (runtime > 0) {
             return runtime;
@@ -187,5 +191,9 @@ public class TmdbMovieDto {
             }
         }
         return 0;
+    }
+
+    public void setRuntime(int runtime) {
+        this.runtime = runtime;
     }
 }
