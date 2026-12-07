@@ -1,4 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?><!-- Profile in the same flat design language as Home and Diary:
+     20dp gutters, letter-spaced section headers, full-bleed horizontal lists, no cards. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -12,28 +13,28 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="8dp">
+        android:orientation="vertical">
 
         <!-- ============ Header: avatar, name, member since, theme toggle ============ -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="24dp">
 
+            <!-- Avatar ring (kept as the same view type/id the fragment already uses) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_avatar"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 app:cardBackgroundColor="@color/movieed_surface_elevated"
-                app:cardCornerRadius="28dp"
+                app:cardCornerRadius="26dp"
+                app:cardElevation="0dp"
                 app:strokeColor="@color/movieed_primary"
                 app:strokeWidth="2dp">
 
@@ -60,7 +61,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textColor="@color/movieed_text_primary"
-                    android:textSize="22sp"
+                    android:textSize="26sp"
                     android:textStyle="bold"
                     tools:text="Alex" />
 
@@ -87,597 +88,641 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginHorizontal="20dp"
+            android:layout_marginTop="12dp"
             android:text="Your story, one film at a time."
             android:textColor="@color/movieed_text_secondary"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
 
-        <!-- ============ Stats row 1 ============ -->
+        <!-- ============ Stats strip: hairlines and dividers, same look as the details stats bar ============ -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="20dp"
+            android:layout_marginTop="24dp"
+            android:background="@color/movieed_border" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:baselineAligned="false"
+            android:layout_marginHorizontal="20dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                app:cardBackgroundColor="@color/movieed_surface"
-                app:cardCornerRadius="12dp"
-                app:strokeColor="@color/movieed_border"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:id="@+id/tv_stat_total_films"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/movieed_primary"
-                        android:textSize="26sp"
-                        android:textStyle="bold"
-                        tools:text="14" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="LOGGED"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                app:cardBackgroundColor="@color/movieed_surface"
-                app:cardCornerRadius="12dp"
-                app:strokeColor="@color/movieed_border"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:id="@+id/tv_stat_watch_time"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/movieed_primary"
-                        android:textSize="26sp"
-                        android:textStyle="bold"
-                        tools:text="28 hrs" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="WATCH TIME"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-        </LinearLayout>
-
-        <!-- ============ Stats row 2: in watchlist + watched ============ -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                app:cardBackgroundColor="@color/movieed_surface"
-                app:cardCornerRadius="12dp"
-                app:strokeColor="@color/movieed_border"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:id="@+id/tv_stat_in_watchlist"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/movieed_primary"
-                        android:textSize="26sp"
-                        android:textStyle="bold"
-                        tools:text="5" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="IN WATCHLIST"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                app:cardBackgroundColor="@color/movieed_surface"
-                app:cardCornerRadius="12dp"
-                app:strokeColor="@color/movieed_border"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:id="@+id/tv_stat_watched_count"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/movieed_primary"
-                        android:textSize="26sp"
-                        android:textStyle="bold"
-                        tools:text="14" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="WATCHED"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-        </LinearLayout>
-
-
-
-        <!-- ============ Reaction breakdown ============ -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/movieed_surface"
-            app:cardCornerRadius="12dp"
-            app:strokeColor="@color/movieed_border"
-            app:strokeWidth="1dp">
-
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:paddingVertical="14dp">
 
                 <TextView
+                    android:id="@+id/tv_stat_total_films"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:letterSpacing="0.12"
-                    android:text="REACTION BREAKDOWN"
                     android:textColor="@color/movieed_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_taste_summary"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Your emotional distribution across every logged story"
-                    android:textColor="@color/movieed_text_secondary"
-                    android:textSize="12sp" />
-
-                <!-- Love Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="30dp"
-                        android:layout_height="wrap_content"
-                        android:text="😍"
-                        android:textColor="@color/movieed_text_primary"
-                        android:textSize="16sp" />
-
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/progress_reaction_love"
-                        android:layout_width="0dp"
-                        android:layout_height="8dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:layout_weight="1"
-                        app:indicatorColor="@color/movieed_primary"
-                        app:trackColor="@color/movieed_surface_elevated"
-                        app:trackCornerRadius="4dp" />
-
-                    <TextView
-                        android:id="@+id/tv_count_reaction_love"
-                        android:layout_width="24dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="12sp"
-                        tools:text="6" />
-                </LinearLayout>
-
-                <!-- Like Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="30dp"
-                        android:layout_height="wrap_content"
-                        android:text="🙂"
-                        android:textColor="@color/movieed_text_primary"
-                        android:textSize="16sp" />
-
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/progress_reaction_like"
-                        android:layout_width="0dp"
-                        android:layout_height="8dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:layout_weight="1"
-                        app:indicatorColor="@color/movieed_primary"
-                        app:trackColor="@color/movieed_surface_elevated"
-                        app:trackCornerRadius="4dp" />
-
-                    <TextView
-                        android:id="@+id/tv_count_reaction_like"
-                        android:layout_width="24dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="12sp"
-                        tools:text="4" />
-                </LinearLayout>
-
-                <!-- Umm Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="30dp"
-                        android:layout_height="wrap_content"
-                        android:text="😐"
-                        android:textColor="@color/movieed_text_primary"
-                        android:textSize="16sp" />
-
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/progress_reaction_umm"
-                        android:layout_width="0dp"
-                        android:layout_height="8dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:layout_weight="1"
-                        app:indicatorColor="@color/movieed_primary"
-                        app:trackColor="@color/movieed_surface_elevated"
-                        app:trackCornerRadius="4dp" />
-
-                    <TextView
-                        android:id="@+id/tv_count_reaction_umm"
-                        android:layout_width="24dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="12sp"
-                        tools:text="2" />
-                </LinearLayout>
-
-                <!-- Dislike Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="30dp"
-                        android:layout_height="wrap_content"
-                        android:text="🙁"
-                        android:textColor="@color/movieed_text_primary"
-                        android:textSize="16sp" />
-
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/progress_reaction_dislike"
-                        android:layout_width="0dp"
-                        android:layout_height="8dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:layout_weight="1"
-                        app:indicatorColor="@color/movieed_primary"
-                        app:trackColor="@color/movieed_surface_elevated"
-                        app:trackCornerRadius="4dp" />
-
-                    <TextView
-                        android:id="@+id/tv_count_reaction_dislike"
-                        android:layout_width="24dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="12sp"
-                        tools:text="1" />
-                </LinearLayout>
-
-                <!-- Hate Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="30dp"
-                        android:layout_height="wrap_content"
-                        android:text="😡"
-                        android:textColor="@color/movieed_text_primary"
-                        android:textSize="16sp" />
-
-                    <com.google.android.material.progressindicator.LinearProgressIndicator
-                        android:id="@+id/progress_reaction_hate"
-                        android:layout_width="0dp"
-                        android:layout_height="8dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:layout_weight="1"
-                        app:indicatorColor="@color/movieed_primary"
-                        app:trackColor="@color/movieed_surface_elevated"
-                        app:trackCornerRadius="4dp" />
-
-                    <TextView
-                        android:id="@+id/tv_count_reaction_hate"
-                        android:layout_width="24dp"
-                        android:layout_height="wrap_content"
-                        android:gravity="end"
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="12sp"
-                        tools:text="1" />
-                </LinearLayout>
-
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- ============ All-time favorites ============ -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/movieed_surface"
-            app:cardCornerRadius="12dp"
-            app:strokeColor="@color/movieed_border"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <!-- Top Actors -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:letterSpacing="0.12"
-                    android:text="YOUR TOP ACTORS"
-                    android:textColor="@color/movieed_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_empty_actors"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Log a few more films"
-                    android:textColor="@color/movieed_text_secondary"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_fav_actors"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:clipToPadding="false"
-                    android:orientation="horizontal"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:listitem="@layout/item_cast" />
-
-                <!-- Top Actresses -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:letterSpacing="0.12"
-                    android:text="YOUR TOP ACTRESSES"
-                    android:textColor="@color/movieed_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_empty_actresses"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Log a few more films"
-                    android:textColor="@color/movieed_text_secondary"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_fav_actresses"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:clipToPadding="false"
-                    android:orientation="horizontal"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:listitem="@layout/item_cast" />
-
-                <!-- Top Directors -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:letterSpacing="0.12"
-                    android:text="YOUR TOP DIRECTORS"
-                    android:textColor="@color/movieed_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_empty_directors"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Log a few more films"
-                    android:textColor="@color/movieed_text_secondary"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_fav_directors"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:clipToPadding="false"
-                    android:orientation="horizontal"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:listitem="@layout/item_cast" />
-
-                <!-- Top Composers -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:letterSpacing="0.12"
-                    android:text="YOUR TOP COMPOSERS"
-                    android:textColor="@color/movieed_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_empty_composers"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Log a few more films"
-                    android:textColor="@color/movieed_text_secondary"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_fav_composers"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:clipToPadding="false"
-                    android:orientation="horizontal"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:listitem="@layout/item_cast" />
-
-                <!-- Favorite Decade -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:letterSpacing="0.12"
-                    android:text="FAVORITE DECADE"
-                    android:textColor="@color/movieed_primary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_fav_decade"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/movieed_accent"
-                    android:textSize="22sp"
+                    android:textSize="24sp"
                     android:textStyle="bold"
-                    tools:text="2010s" />
-
-                <!-- Scrollable List of 5 Highest Rated Movies from Top Decade -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rv_decade_movies"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:clipToPadding="false"
-                    android:orientation="horizontal"
-                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                    tools:listitem="@layout/item_home_movie_card" />
-
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- ============ Top genres ============ -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/movieed_surface"
-            app:cardCornerRadius="12dp"
-            app:strokeColor="@color/movieed_border"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+                    tools:text="14" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:letterSpacing="0.12"
-                    android:text="TOP GENRES"
-                    android:textColor="@color/movieed_primary"
-                    android:textSize="12sp"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.08"
+                    android:text="LOGGED"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="10sp"
                     android:textStyle="bold" />
-
-                <com.gurusainathp.movieed.ui.profile.GenreBubbleView
-                    android:id="@+id/bubble_top_genres"
-                    android:layout_width="match_parent"
-                    android:layout_height="220dp"
-                    android:layout_marginTop="8dp" />
             </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="28dp"
+                android:background="@color/movieed_border" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="14dp">
+
+                <TextView
+                    android:id="@+id/tv_stat_watch_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/movieed_primary"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    tools:text="28 hrs" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.08"
+                    android:text="WATCH TIME"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="20dp"
+            android:background="@color/movieed_border" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="20dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="14dp">
+
+                <TextView
+                    android:id="@+id/tv_stat_in_watchlist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/movieed_primary"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    tools:text="5" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.08"
+                    android:text="IN WATCHLIST"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="28dp"
+                android:background="@color/movieed_border" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="14dp">
+
+                <TextView
+                    android:id="@+id/tv_stat_watched_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/movieed_primary"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    tools:text="14" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.08"
+                    android:text="WATCHED"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="20dp"
+            android:background="@color/movieed_border" />
+
+        <!-- SECTION: REACTION BREAKDOWN -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="28dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.12"
+                android:text="REACTION BREAKDOWN"
+                android:textColor="@color/movieed_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_taste_summary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Your emotional distribution across every logged story"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="30dp"
+                    android:layout_height="wrap_content"
+                    android:text="😍"
+                    android:textColor="@color/movieed_text_primary"
+                    android:textSize="16sp" />
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progress_reaction_love"
+                    android:layout_width="0dp"
+                    android:layout_height="8dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_weight="1"
+                    app:indicatorColor="@color/movieed_primary"
+                    app:trackColor="@color/movieed_surface_elevated"
+                    app:trackCornerRadius="4dp" />
+
+                <TextView
+                    android:id="@+id/tv_count_reaction_love"
+                    android:layout_width="24dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="12sp"
+                    tools:text="6" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="30dp"
+                    android:layout_height="wrap_content"
+                    android:text="🙂"
+                    android:textColor="@color/movieed_text_primary"
+                    android:textSize="16sp" />
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progress_reaction_like"
+                    android:layout_width="0dp"
+                    android:layout_height="8dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_weight="1"
+                    app:indicatorColor="@color/movieed_primary"
+                    app:trackColor="@color/movieed_surface_elevated"
+                    app:trackCornerRadius="4dp" />
+
+                <TextView
+                    android:id="@+id/tv_count_reaction_like"
+                    android:layout_width="24dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="12sp"
+                    tools:text="4" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="30dp"
+                    android:layout_height="wrap_content"
+                    android:text="😐"
+                    android:textColor="@color/movieed_text_primary"
+                    android:textSize="16sp" />
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progress_reaction_umm"
+                    android:layout_width="0dp"
+                    android:layout_height="8dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_weight="1"
+                    app:indicatorColor="@color/movieed_primary"
+                    app:trackColor="@color/movieed_surface_elevated"
+                    app:trackCornerRadius="4dp" />
+
+                <TextView
+                    android:id="@+id/tv_count_reaction_umm"
+                    android:layout_width="24dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="12sp"
+                    tools:text="2" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="30dp"
+                    android:layout_height="wrap_content"
+                    android:text="🙁"
+                    android:textColor="@color/movieed_text_primary"
+                    android:textSize="16sp" />
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progress_reaction_dislike"
+                    android:layout_width="0dp"
+                    android:layout_height="8dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_weight="1"
+                    app:indicatorColor="@color/movieed_primary"
+                    app:trackColor="@color/movieed_surface_elevated"
+                    app:trackCornerRadius="4dp" />
+
+                <TextView
+                    android:id="@+id/tv_count_reaction_dislike"
+                    android:layout_width="24dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="12sp"
+                    tools:text="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="30dp"
+                    android:layout_height="wrap_content"
+                    android:text="😡"
+                    android:textColor="@color/movieed_text_primary"
+                    android:textSize="16sp" />
+
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/progress_reaction_hate"
+                    android:layout_width="0dp"
+                    android:layout_height="8dp"
+                    android:layout_marginHorizontal="12dp"
+                    android:layout_weight="1"
+                    app:indicatorColor="@color/movieed_primary"
+                    app:trackColor="@color/movieed_surface_elevated"
+                    app:trackCornerRadius="4dp" />
+
+                <TextView
+                    android:id="@+id/tv_count_reaction_hate"
+                    android:layout_width="24dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="12sp"
+                    tools:text="1" />
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- SECTION: YOUR TOP ACTORS -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="28dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:letterSpacing="0.12"
+                android:text="YOUR TOP ACTORS"
+                android:textColor="@color/movieed_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="2dp"
+                android:text="The faces you keep coming back to"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_empty_actors"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:text="Log a few more films"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_fav_actors"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                tools:listitem="@layout/item_cast" />
+
+        </LinearLayout>
+
+        <!-- SECTION: YOUR TOP ACTRESSES -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="28dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:letterSpacing="0.12"
+                android:text="YOUR TOP ACTRESSES"
+                android:textColor="@color/movieed_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="2dp"
+                android:text="Performances that win you over"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_empty_actresses"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:text="Log a few more films"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_fav_actresses"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                tools:listitem="@layout/item_cast" />
+
+        </LinearLayout>
+
+        <!-- SECTION: YOUR TOP DIRECTORS -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="28dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:letterSpacing="0.12"
+                android:text="YOUR TOP DIRECTORS"
+                android:textColor="@color/movieed_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="2dp"
+                android:text="Filmmakers behind your best-rated stories"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_empty_directors"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:text="Log a few more films"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_fav_directors"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                tools:listitem="@layout/item_cast" />
+
+        </LinearLayout>
+
+        <!-- SECTION: YOUR TOP COMPOSERS -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="28dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:letterSpacing="0.12"
+                android:text="YOUR TOP COMPOSERS"
+                android:textColor="@color/movieed_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="2dp"
+                android:text="The sound behind your favourite films"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tv_empty_composers"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:text="Log a few more films"
+                android:textColor="@color/movieed_text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_fav_composers"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                tools:listitem="@layout/item_cast" />
+
+        </LinearLayout>
+
+        <!-- SECTION: FAVORITE DECADE -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="28dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:letterSpacing="0.12"
+                android:text="FAVORITE DECADE"
+                android:textColor="@color/movieed_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_fav_decade"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/movieed_accent"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                tools:text="2010s" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_decade_movies"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                tools:listitem="@layout/item_home_movie_card" />
+
+        </LinearLayout>
+
+        <!-- SECTION: TOP GENRES -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="28dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:letterSpacing="0.12"
+                android:text="TOP GENRES"
+                android:textColor="@color/movieed_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <com.gurusainathp.movieed.ui.profile.GenreBubbleView
+                android:id="@+id/bubble_top_genres"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp" />
+
+        </LinearLayout>
 
     </LinearLayout>
 

@@ -63,7 +63,7 @@ public class ExploreFragment extends Fragment implements ExploreAdapter.OnExplor
             }
         });
 
-        viewModel = new ViewModelProvider(this).get(ExploreViewModel.class);
+        viewModel = new ViewModelProvider(requireActivity()).get(ExploreViewModel.class);
 
         observeViewModel();
     }

@@ -73,7 +73,7 @@
                         android:foreground="?attr/selectableItemBackgroundBorderless"
                         app:cardBackgroundColor="@color/movieed_surface"
                         app:cardCornerRadius="24dp"
-                        app:cardElevation="4dp"
+                        app:cardElevation="0dp"
                         app:strokeColor="@color/movieed_border"
                         app:strokeWidth="1dp">
 
@@ -172,7 +172,7 @@
                     android:focusable="true"
                     app:cardBackgroundColor="@color/movieed_surface"
                     app:cardCornerRadius="16dp"
-                    app:cardElevation="4dp"
+                    app:cardElevation="0dp"
                     app:strokeColor="@color/movieed_border"
                     app:strokeWidth="1dp">
 
@@ -613,44 +613,38 @@
             </LinearLayout>
 
             <!-- FOOTER / MOTTO CARD -->
-            <com.google.android.material.card.MaterialCardView
+            <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="36dp"
-                app:cardBackgroundColor="@color/movieed_surface"
-                app:cardCornerRadius="16dp"
-                app:strokeColor="@color/movieed_border"
-                app:strokeWidth="1dp">
+                android:gravity="center"
+                android:orientation="vertical">
 
-                <LinearLayout
+                <View
                     android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/movieed_border" />
+
+                <TextView
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="🎬 Log your stories"
+                    android:textColor="@color/movieed_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
                     android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="20dp">
+                    android:text="Every film you watch is part of your memory. Keep track of what moved you."
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="12sp" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="🎬 Log your stories"
-                        android:textColor="@color/movieed_text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="center"
-                        android:text="Every film you watch is part of your memory. Keep track of what moved you."
-                        android:textColor="@color/movieed_text_secondary"
-                        android:textSize="12sp" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
-
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
