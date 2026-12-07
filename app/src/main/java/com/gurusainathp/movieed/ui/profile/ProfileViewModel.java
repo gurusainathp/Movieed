@@ -318,8 +318,9 @@ public class ProfileViewModel extends AndroidViewModel {
                     reactionCounts.put(reaction.toUpperCase(), reactionCounts.get(reaction.toUpperCase()) + 1);
                 }
 
-                int runtime = (item.movie != null && item.movie.getRuntime() > 0) ? item.movie.getRuntime() : 110;
-                totalRuntimeMinutes += runtime;
+                if (item.movie != null && item.movie.getRuntime() > 0) {
+                    totalRuntimeMinutes += item.movie.getRuntime();
+                }
             }
         }
 
@@ -350,8 +351,9 @@ public class ProfileViewModel extends AndroidViewModel {
                 previous != null ? previous.favDirector : null,
                 previous != null ? previous.favComposer : null));
 
-        // Download credits for anything rated but not stored yet (no-op once everything is stored).
+        // Download credits and runtimes for anything rated but not stored yet (no-op once everything is stored).
         creditsRepository.backfill(watchedLogs);
+        repository.backfillRuntimes(watchedLogs);
         scheduleFavoritesRecompute();
     }
 

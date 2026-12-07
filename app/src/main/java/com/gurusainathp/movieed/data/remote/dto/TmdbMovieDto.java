@@ -170,13 +170,21 @@ public class TmdbMovieDto {
             return runtime;
         }
         if (episodeRunTime != null && !episodeRunTime.isEmpty()) {
-            int total = 0;
+            int sum = 0;
+            int count = 0;
             for (Integer t : episodeRunTime) {
                 if (t != null && t > 0) {
-                    total += t;
+                    sum += t;
+                    count++;
                 }
             }
-            return total;
+            if (count > 0) {
+                int avgEpisodeDuration = Math.round((float) sum / count);
+                if (numberOfEpisodes > 0) {
+                    return avgEpisodeDuration * numberOfEpisodes;
+                }
+                return sum;
+            }
         }
         return 0;
     }

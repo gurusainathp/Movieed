@@ -215,7 +215,7 @@ public class ExploreViewModel extends AndroidViewModel {
                 dto.getReleaseDate(),
                 dto.getPosterPath(),
                 dto.getBackdropPath(),
-                0,
+                dto.getRuntime(),
                 System.currentTimeMillis(),
                 genreString,
                 dto.getOriginalLanguage(),

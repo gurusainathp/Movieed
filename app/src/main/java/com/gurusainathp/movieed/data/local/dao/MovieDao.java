@@ -27,6 +27,16 @@ public interface MovieDao {
     @Query("SELECT * FROM movies WHERE tmdbId = :tmdbId LIMIT 1")
     LiveData<MovieEntity> getMovieByTmdbId(int tmdbId);
 
+    @Query("SELECT * FROM movies WHERE tmdbId = :tmdbId LIMIT 1")
+    MovieEntity getMovieByTmdbIdSync(int tmdbId);
+
     @Query("SELECT * FROM movies ORDER BY title ASC")
     LiveData<List<MovieEntity>> getAllMovies();
+
+    default void upsert(MovieEntity movie) {
+        long id = insert(movie);
+        if (id == -1) {
+            update(movie);
+        }
+    }
 }
