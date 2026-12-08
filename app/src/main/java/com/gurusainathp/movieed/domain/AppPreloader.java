@@ -4,17 +4,13 @@ import android.app.Application;
 import android.os.Handler;
 import android.os.Looper;
 
-import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.gurusainathp.movieed.BuildConfig;
 import com.gurusainathp.movieed.R;
 import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
-import com.gurusainathp.movieed.data.remote.api.TmdbClient;
-import com.gurusainathp.movieed.data.remote.dto.TmdbCountryWatchProvidersDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbProviderDto;
-import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
 import com.gurusainathp.movieed.data.repository.MovieRepository;
 import com.gurusainathp.movieed.ui.HomeViewModel;
 import com.gurusainathp.movieed.ui.explore.ExploreViewModel;
@@ -84,59 +80,10 @@ public class AppPreloader {
             pendingTasks.decrementAndGet();
         }
 
-        // 2. Preload Profile & User Logs + Watch Providers
+        // 2. Preload Profile & User Logs + Explore Content
         MovieRepository repository = new MovieRepository(application);
         repository.getAllLogsWithDetails().observeForever(logs -> {
             List<MovieLogWithDetails> userLogs = logs != null ? logs : Collections.emptyList();
-
-            // Preload Watch Providers for all user logs in background under splash screen
-            if (!userLogs.isEmpty()) {
-                AtomicInteger providerCalls = new AtomicInteger(userLogs.size());
-                for (MovieLogWithDetails item : userLogs) {
-                    if (item != null && item.movie != null) {
-                        long movieId = item.movie.getTmdbId();
-                        if (globalMovieProvidersCache.containsKey(movieId)) {
-                            if (providerCalls.decrementAndGet() == 0) {
-                                checkComplete.run();
-                            }
-                        } else {
-                            TmdbClient.getApiService().getMovieWatchProviders((int) movieId, BuildConfig.TMDB_API_KEY)
-                                    .enqueue(new Callback<TmdbWatchProvidersResponseDto>() {
-                                        @Override
-                                        public void onResponse(@NonNull Call<TmdbWatchProvidersResponseDto> call,
-                                                               @NonNull Response<TmdbWatchProvidersResponseDto> response) {
-                                            Set<Integer> providerIds = new HashSet<>();
-                                            if (response.isSuccessful() && response.body() != null && response.body().getResults() != null) {
-                                                TmdbCountryWatchProvidersDto in = response.body().getResults().get("IN");
-                                                if (in != null) {
-                                                    addProvidersToSet(in.getFlatrate(), providerIds);
-                                                    addProvidersToSet(in.getRent(), providerIds);
-                                                    addProvidersToSet(in.getBuy(), providerIds);
-                                                }
-                                            }
-                                            globalMovieProvidersCache.put(movieId, providerIds);
-                                            if (providerCalls.decrementAndGet() == 0) {
-                                                checkComplete.run();
-                                            }
-                                        }
-
-                                        @Override
-                                        public void onFailure(@NonNull Call<TmdbWatchProvidersResponseDto> call, @NonNull Throwable t) {
-                                            if (providerCalls.decrementAndGet() == 0) {
-                                                checkComplete.run();
-                                            }
-                                        }
-                                    });
-                        }
-                    } else {
-                        if (providerCalls.decrementAndGet() == 0) {
-                            checkComplete.run();
-                        }
-                    }
-                }
-            } else {
-                checkComplete.run();
-            }
 
             // 3. Preload Explore Content with user history seeds
             if (exploreViewModel != null) {
@@ -154,7 +101,7 @@ public class AppPreloader {
         });
     }
 
-    private static void addProvidersToSet(List<TmdbProviderDto> list, Set<Integer> targetSet) {
+    public static void addProvidersToSet(List<TmdbProviderDto> list, Set<Integer> targetSet) {
         if (list == null) return;
         for (TmdbProviderDto p : list) {
             if (p != null) {

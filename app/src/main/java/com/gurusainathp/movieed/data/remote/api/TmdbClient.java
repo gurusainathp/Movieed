@@ -1,5 +1,6 @@
 package com.gurusainathp.movieed.data.remote.api;
 
+import okhttp3.Dispatcher;
 import okhttp3.OkHttpClient;
 import okhttp3.logging.HttpLoggingInterceptor;
 import retrofit2.Retrofit;
@@ -15,7 +16,12 @@ public class TmdbClient {
             HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
             logging.setLevel(HttpLoggingInterceptor.Level.BODY);
 
+            Dispatcher dispatcher = new Dispatcher();
+            dispatcher.setMaxRequests(64);
+            dispatcher.setMaxRequestsPerHost(20);
+
             OkHttpClient client = new OkHttpClient.Builder()
+                    .dispatcher(dispatcher)
                     .addInterceptor(logging)
                     .build();
 

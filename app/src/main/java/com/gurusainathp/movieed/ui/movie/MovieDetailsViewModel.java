@@ -21,12 +21,15 @@ import com.gurusainathp.movieed.data.remote.dto.TmdbProviderDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.WatchProviderItem;
 import com.gurusainathp.movieed.data.repository.MovieRepository;
+import com.gurusainathp.movieed.domain.AppPreloader;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -138,6 +141,12 @@ public class MovieDetailsViewModel extends AndroidViewModel {
                 if (response.isSuccessful() && response.body() != null && response.body().getResults() != null) {
                     TmdbCountryWatchProvidersDto indiaProviders = response.body().getResults().get("IN");
                     if (indiaProviders != null) {
+                        Set<Integer> providerIds = new HashSet<>();
+                        AppPreloader.addProvidersToSet(indiaProviders.getFlatrate(), providerIds);
+                        AppPreloader.addProvidersToSet(indiaProviders.getRent(), providerIds);
+                        AppPreloader.addProvidersToSet(indiaProviders.getBuy(), providerIds);
+                        AppPreloader.getGlobalMovieProvidersCache().put((long) tmdbId, providerIds);
+
                         Map<Integer, WatchProviderItem> flatrateMap = new LinkedHashMap<>();
                         Map<Integer, WatchProviderItem> paidMap = new LinkedHashMap<>();
 
