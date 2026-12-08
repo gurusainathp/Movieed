@@ -173,8 +173,12 @@ public class DiaryTabFragment extends Fragment implements DiaryFilterBar.DataPro
                     || (tabType == TAB_WATCHLIST && item.log.isWatchlist());
             if (!isRelevant) continue;
 
-            Set<Integer> providerIds = item.movie != null ? movieProvidersMap.get((long) item.movie.getTmdbId()) : null;
-            if (providerIds != null && providerIds.contains(providerId)) {
+            boolean has = (item.movie != null && item.movie.hasProvider(providerId));
+            if (!has) {
+                Set<Integer> providerIds = item.movie != null ? movieProvidersMap.get((long) item.movie.getTmdbId()) : null;
+                has = providerIds != null && providerIds.contains(providerId);
+            }
+            if (has) {
                 count++;
             }
         }
@@ -208,8 +212,12 @@ public class DiaryTabFragment extends Fragment implements DiaryFilterBar.DataPro
 
             // Provider filter
             if (state.providerId != DiaryFilterBar.State.ALL_PROVIDERS) {
-                Set<Integer> providerIds = item.movie != null ? movieProvidersMap.get((long) item.movie.getTmdbId()) : null;
-                if (providerIds == null || !providerIds.contains(state.providerId)) continue;
+                boolean has = (item.movie != null && item.movie.hasProvider(state.providerId));
+                if (!has) {
+                    Set<Integer> providerIds = item.movie != null ? movieProvidersMap.get((long) item.movie.getTmdbId()) : null;
+                    has = providerIds != null && providerIds.contains(state.providerId);
+                }
+                if (!has) continue;
             }
 
             filteredList.add(item);

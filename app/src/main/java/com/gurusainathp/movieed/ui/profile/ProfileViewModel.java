@@ -351,9 +351,10 @@ public class ProfileViewModel extends AndroidViewModel {
                 previous != null ? previous.favDirector : null,
                 previous != null ? previous.favComposer : null));
 
-        // Download credits and runtimes for anything rated but not stored yet (no-op once everything is stored).
+        // Download credits, runtimes, and providers for anything logged but not stored yet (no-op once stored).
         creditsRepository.backfill(watchedLogs);
-        repository.backfillRuntimes(watchedLogs);
+        repository.backfillRuntimes(logs);
+        repository.backfillProviders(logs);
         scheduleFavoritesRecompute();
     }
 

@@ -96,6 +96,31 @@ public class MovieEntity {
     public boolean isTv() { return isTv; }
     public void setTv(boolean tv) { isTv = tv; }
 
+    private String providerIds;
+    public String getProviderIds() { return providerIds; }
+    public void setProviderIds(String providerIds) { this.providerIds = providerIds; }
+
+    public java.util.Set<Integer> getProviderIdSet() {
+        java.util.Set<Integer> set = new java.util.HashSet<>();
+        if (providerIds == null || providerIds.trim().isEmpty()) return set;
+        for (String part : providerIds.split(",")) {
+            try {
+                set.add(Integer.parseInt(part.trim()));
+            } catch (NumberFormatException ignored) {}
+        }
+        return set;
+    }
+
+    public boolean hasProvider(int providerId) {
+        if (providerIds == null || providerIds.isEmpty()) return false;
+        for (String part : providerIds.split(",")) {
+            try {
+                if (Integer.parseInt(part.trim()) == providerId) return true;
+            } catch (NumberFormatException ignored) {}
+        }
+        return false;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

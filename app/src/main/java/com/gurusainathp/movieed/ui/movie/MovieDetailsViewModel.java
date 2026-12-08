@@ -146,6 +146,10 @@ public class MovieDetailsViewModel extends AndroidViewModel {
                         AppPreloader.addProvidersToSet(indiaProviders.getRent(), providerIds);
                         AppPreloader.addProvidersToSet(indiaProviders.getBuy(), providerIds);
                         AppPreloader.getGlobalMovieProvidersCache().put((long) tmdbId, providerIds);
+                        if (!providerIds.isEmpty()) {
+                            String csv = providerIds.toString().replaceAll("[\\[\\] ]", "");
+                            repository.updateProviderIds(tmdbId, csv);
+                        }
 
                         Map<Integer, WatchProviderItem> flatrateMap = new LinkedHashMap<>();
                         Map<Integer, WatchProviderItem> paidMap = new LinkedHashMap<>();

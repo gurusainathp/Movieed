@@ -33,6 +33,9 @@ public interface MovieDao {
     @Query("SELECT * FROM movies ORDER BY title ASC")
     LiveData<List<MovieEntity>> getAllMovies();
 
+    @Query("UPDATE movies SET providerIds = :providerIds WHERE tmdbId = :tmdbId")
+    void updateProviderIds(int tmdbId, String providerIds);
+
     default void upsert(MovieEntity movie) {
         long id = insert(movie);
         if (id == -1) {

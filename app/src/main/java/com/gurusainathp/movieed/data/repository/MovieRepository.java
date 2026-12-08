@@ -12,7 +12,10 @@ import com.gurusainathp.movieed.data.local.entity.MovieEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
 import com.gurusainathp.movieed.data.remote.api.TmdbClient;
+import com.gurusainathp.movieed.data.remote.dto.TmdbCountryWatchProvidersDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
+import com.gurusainathp.movieed.domain.AppPreloader;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -35,6 +38,7 @@ public class MovieRepository {
     private final LiveData<List<MovieLogWithDetails>> allLogsWithDetails;
     private final ExecutorService executor;
     private final Set<Integer> inFlightRuntimes = Collections.synchronizedSet(new HashSet<>());
+    private final Set<Integer> inFlightProviders = Collections.synchronizedSet(new HashSet<>());
 
     public MovieRepository(Application application) {
         AppDatabase database = AppDatabase.getInstance(application);
@@ -234,6 +238,69 @@ public class MovieRepository {
             // Retry on future launch/backfill
         } finally {
             inFlightRuntimes.remove(movieId);
+        }
+    }
+
+    public void updateProviderIds(int tmdbId, String providerIds) {
+        executor.execute(() -> movieDao.updateProviderIds(tmdbId, providerIds));
+    }
+
+    public void backfillProviders(final List<MovieLogWithDetails> logs) {
+        if (logs == null || logs.isEmpty()) return;
+
+        final List<int[]> wanted = new ArrayList<>();
+        for (MovieLogWithDetails item : logs) {
+            if (item == null || item.log == null) continue;
+            long movieId = item.log.getMovieId();
+            if (item.movie != null && item.movie.getProviderIds() != null) {
+                AppPreloader.getGlobalMovieProvidersCache().put(movieId, item.movie.getProviderIdSet());
+            } else {
+                boolean isTv = item.movie != null && item.movie.isTv();
+                wanted.add(new int[]{(int) movieId, isTv ? 1 : 0});
+            }
+        }
+        if (wanted.isEmpty()) return;
+
+        executor.execute(() -> {
+            for (int[] w : wanted) {
+                int movieId = w[0];
+                boolean isTv = w[1] == 1;
+                fetchAndStoreProviders(movieId, isTv);
+            }
+        });
+    }
+
+    private void fetchAndStoreProviders(int movieId, boolean isTv) {
+        if (!inFlightProviders.add(movieId)) return;
+        try {
+            Response<TmdbWatchProvidersResponseDto> response = (isTv
+                    ? TmdbClient.getApiService().getTvWatchProviders(movieId, BuildConfig.TMDB_API_KEY)
+                    : TmdbClient.getApiService().getMovieWatchProviders(movieId, BuildConfig.TMDB_API_KEY)
+            ).execute();
+
+            if (response.isSuccessful() && response.body() != null && response.body().getResults() != null) {
+                TmdbCountryWatchProvidersDto in = response.body().getResults().get("IN");
+                if (in != null) {
+                    Set<Integer> providerIds = new HashSet<>();
+                    AppPreloader.addProvidersToSet(in.getFlatrate(), providerIds);
+                    AppPreloader.addProvidersToSet(in.getRent(), providerIds);
+                    AppPreloader.addProvidersToSet(in.getBuy(), providerIds);
+
+                    AppPreloader.getGlobalMovieProvidersCache().put((long) movieId, providerIds);
+                    if (!providerIds.isEmpty()) {
+                        String csv = providerIds.toString().replaceAll("[\\[\\] ]", "");
+                        movieDao.updateProviderIds(movieId, csv);
+                    } else {
+                        movieDao.updateProviderIds(movieId, "none");
+                    }
+                } else {
+                    movieDao.updateProviderIds(movieId, "none");
+                }
+            }
+        } catch (IOException ignored) {
+            // Retry on future launch
+        } finally {
+            inFlightProviders.remove(movieId);
         }
     }
 }
