@@ -161,6 +161,10 @@ public class TmdbMovieDto {
         return status;
     }
 
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
     public int getNumberOfEpisodes() {
         return numberOfEpisodes;
     }

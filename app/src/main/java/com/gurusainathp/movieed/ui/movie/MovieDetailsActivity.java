@@ -188,6 +188,10 @@ public class MovieDetailsActivity extends AppCompatActivity {
                 currentMovieDto = dto;
                 tvTitle.setText(dto.getTitle());
 
+                if (!isTv && (dto.getNumberOfEpisodes() > 0 || (dto.getStatus() != null && (dto.getStatus().equalsIgnoreCase("Returning Series") || dto.getStatus().equalsIgnoreCase("Ended") || dto.getStatus().equalsIgnoreCase("Canceled") || dto.getStatus().equalsIgnoreCase("Cancelled"))))) {
+                    isTv = true;
+                }
+
                 if (tvTypeBadge != null) {
                     tvTypeBadge.setText(isTv ? "Series" : "Movie");
                 }

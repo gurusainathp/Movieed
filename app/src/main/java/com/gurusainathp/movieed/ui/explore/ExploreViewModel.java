@@ -227,7 +227,7 @@ public class ExploreViewModel extends AndroidViewModel {
 
                 // 2. Fetch missing runtime/episodes from TMDB API details
                 boolean isTv = "tv".equalsIgnoreCase(dto.getMediaType());
-                if (dto.getRuntime() <= 0 && dto.getNumberOfEpisodes() <= 0) {
+                if (dto.getRuntime() <= 0 || dto.getNumberOfEpisodes() <= 0 || (isTv && (dto.getStatus() == null || dto.getStatus().isEmpty()))) {
                     try {
                         Response<TmdbMovieDto> response = (isTv
                                 ? TmdbClient.getApiService().getTvDetails(dto.getId(), BuildConfig.TMDB_API_KEY)
@@ -249,6 +249,10 @@ public class ExploreViewModel extends AndroidViewModel {
                             }
                             if (details.getNumberOfEpisodes() > 0) {
                                 dto.setNumberOfEpisodes(details.getNumberOfEpisodes());
+                                updatedAny = true;
+                            }
+                            if (details.getStatus() != null && !details.getStatus().isEmpty()) {
+                                dto.setStatus(details.getStatus());
                                 updatedAny = true;
                             }
 
