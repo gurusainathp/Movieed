@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -18,14 +19,17 @@ import com.gurusainathp.movieed.R;
 import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
 import com.gurusainathp.movieed.data.remote.dto.TmdbGenreDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
+import com.gurusainathp.movieed.data.remote.dto.WatchProviderItem;
 import com.gurusainathp.movieed.domain.model.RecommendedMovie;
 import com.gurusainathp.movieed.domain.util.GenreMapper;
 import com.gurusainathp.movieed.ui.movie.GenreBadgeAdapter;
+import com.gurusainathp.movieed.ui.movie.ProviderAdapter;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreViewHolder> {
 
@@ -41,6 +45,8 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
 
     private final List<RecommendedMovie> items = new ArrayList<>();
     private final OnExploreActionListener actionListener;
+    private final RecyclerView.RecycledViewPool providerViewPool = new RecyclerView.RecycledViewPool();
+    private final RecyclerView.RecycledViewPool genreViewPool = new RecyclerView.RecycledViewPool();
     private Map<Long, MovieLogEntity> logsMap;
 
     public ExploreAdapter(OnExploreActionListener actionListener) {
@@ -48,13 +54,52 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
     }
 
     public void setItems(List<RecommendedMovie> newItems) {
-        int oldSize = items.size();
-        boolean isAppend = newItems != null && oldSize > 0 && newItems.size() > oldSize
-                && items.get(0) == newItems.get(0) && items.get(oldSize - 1) == newItems.get(oldSize - 1);
+        if (newItems == null || newItems.isEmpty()) {
+            int oldSize = items.size();
+            items.clear();
+            if (oldSize > 0) notifyItemRangeRemoved(0, oldSize);
+            return;
+        }
+
+        DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return items.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return newItems.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                RecommendedMovie oldItem = items.get(oldItemPosition);
+                RecommendedMovie newItem = newItems.get(newItemPosition);
+                if (oldItem == null || newItem == null) return false;
+                if (oldItem.getMovie() == null || newItem.getMovie() == null) return false;
+                return oldItem.getMovie().getId() == newItem.getMovie().getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                RecommendedMovie oldItem = items.get(oldItemPosition);
+                RecommendedMovie newItem = newItems.get(newItemPosition);
+                if (oldItem == null || newItem == null) return false;
+                TmdbMovieDto oldMovie = oldItem.getMovie();
+                TmdbMovieDto newMovie = newItem.getMovie();
+                if (oldMovie == null || newMovie == null) return false;
+
+                return Objects.equals(oldMovie.getStatus(), newMovie.getStatus())
+                        && oldMovie.getRuntime() == newMovie.getRuntime()
+                        && oldMovie.getNumberOfEpisodes() == newMovie.getNumberOfEpisodes()
+                        && Objects.equals(oldMovie.getWatchProviders(), newMovie.getWatchProviders());
+            }
+        });
+
         items.clear();
-        if (newItems != null) items.addAll(newItems);
-        if (isAppend) notifyItemRangeInserted(oldSize, items.size() - oldSize);
-        else notifyDataSetChanged();
+        items.addAll(newItems);
+        diffResult.dispatchUpdatesTo(this);
     }
 
     public void setLogsMap(Map<Long, MovieLogEntity> map) {
@@ -90,6 +135,8 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
         private final TextView tvYear;
         private final RecyclerView cgGenres;
         private final GenreBadgeAdapter genreAdapter;
+        private final RecyclerView rvProviders;
+        private final ProviderAdapter providerAdapter;
         private final TextView tvReasonText;
         private final TextView tvStatRuntime;
         private final TextView tvLabelRuntime;
@@ -129,8 +176,19 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 genreAdapter = new GenreBadgeAdapter();
                 cgGenres.setLayoutManager(new LinearLayoutManager(itemView.getContext(), LinearLayoutManager.HORIZONTAL, false));
                 cgGenres.setAdapter(genreAdapter);
+                cgGenres.setRecycledViewPool(genreViewPool);
             } else {
                 genreAdapter = null;
+            }
+
+            rvProviders = itemView.findViewById(R.id.rv_movie_providers);
+            if (rvProviders != null) {
+                providerAdapter = new ProviderAdapter();
+                rvProviders.setLayoutManager(new LinearLayoutManager(itemView.getContext(), LinearLayoutManager.HORIZONTAL, false));
+                rvProviders.setAdapter(providerAdapter);
+                rvProviders.setRecycledViewPool(providerViewPool);
+            } else {
+                providerAdapter = null;
             }
 
             if (tvReadMore != null && tvOverview != null) {
@@ -199,6 +257,17 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                     cgGenres.setVisibility(View.VISIBLE);
                 } else {
                     cgGenres.setVisibility(View.GONE);
+                }
+            }
+
+            // Providers
+            if (rvProviders != null && providerAdapter != null) {
+                List<WatchProviderItem> providers = movie.getWatchProviders();
+                if (providers != null && !providers.isEmpty()) {
+                    providerAdapter.setProviders(providers);
+                    rvProviders.setVisibility(View.VISIBLE);
+                } else {
+                    rvProviders.setVisibility(View.GONE);
                 }
             }
 

@@ -1,9 +1,76 @@
 package com.gurusainathp.movieed.ui.movie;
 
 import com.gurusainathp.movieed.R;
+import com.gurusainathp.movieed.data.remote.dto.TmdbCountryWatchProvidersDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbProviderDto;
+import com.gurusainathp.movieed.data.remote.dto.WatchProviderItem;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public class LocalProviderMapper {
+
+    public static List<WatchProviderItem> parseWatchProviders(TmdbCountryWatchProvidersDto countryProviders) {
+        if (countryProviders == null) {
+            return new ArrayList<>();
+        }
+
+        Map<Integer, WatchProviderItem> flatrateMap = new LinkedHashMap<>();
+        Map<Integer, WatchProviderItem> paidMap = new LinkedHashMap<>();
+
+        if (countryProviders.getFlatrate() != null) {
+            for (TmdbProviderDto p : countryProviders.getFlatrate()) {
+                int iconRes = getLocalDrawableRes(p);
+                if (iconRes != 0) {
+                    if (!flatrateMap.containsKey(iconRes)) {
+                        WatchProviderItem item = new WatchProviderItem(p);
+                        item.setFlatrate(true);
+                        flatrateMap.put(iconRes, item);
+                    }
+                }
+            }
+        }
+
+        if (countryProviders.getRent() != null) {
+            for (TmdbProviderDto p : countryProviders.getRent()) {
+                int iconRes = getLocalDrawableRes(p);
+                if (iconRes != 0) {
+                    WatchProviderItem item = paidMap.get(iconRes);
+                    if (item == null) {
+                        item = new WatchProviderItem(p);
+                        paidMap.put(iconRes, item);
+                    }
+                    item.setRent(true);
+                }
+            }
+        }
+
+        if (countryProviders.getBuy() != null) {
+            for (TmdbProviderDto p : countryProviders.getBuy()) {
+                int iconRes = getLocalDrawableRes(p);
+                if (iconRes != 0) {
+                    WatchProviderItem item = paidMap.get(iconRes);
+                    if (item == null) {
+                        item = new WatchProviderItem(p);
+                        paidMap.put(iconRes, item);
+                    }
+                    item.setBuy(true);
+                }
+            }
+        }
+
+        List<WatchProviderItem> flatrateList = new ArrayList<>(flatrateMap.values());
+        List<WatchProviderItem> paidList = new ArrayList<>(paidMap.values());
+        Collections.sort(paidList);
+
+        List<WatchProviderItem> resultList = new ArrayList<>();
+        resultList.addAll(flatrateList);
+        resultList.addAll(paidList);
+        return resultList;
+    }
 
     public static int getLocalDrawableRes(TmdbProviderDto provider) {
         if (provider == null || provider.getProviderName() == null) {

@@ -14,7 +14,11 @@ import com.gurusainathp.movieed.data.local.entity.MovieEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
 import com.gurusainathp.movieed.data.remote.api.TmdbClient;
+import com.gurusainathp.movieed.data.remote.dto.TmdbCountryWatchProvidersDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
+import com.gurusainathp.movieed.data.remote.dto.WatchProviderItem;
+import com.gurusainathp.movieed.ui.movie.LocalProviderMapper;
 import com.gurusainathp.movieed.data.repository.CreditsRepository;
 import com.gurusainathp.movieed.data.repository.MovieRepository;
 import com.gurusainathp.movieed.domain.model.RecommendedMovie;
@@ -225,9 +229,13 @@ public class ExploreViewModel extends AndroidViewModel {
                     }
                 }
 
-                // 2. Fetch missing runtime/episodes from TMDB API details
+                // 2. Fetch missing runtime/episodes/status/providers from TMDB API
                 boolean isTv = "tv".equalsIgnoreCase(dto.getMediaType());
-                if (dto.getRuntime() <= 0 || dto.getNumberOfEpisodes() <= 0 || (isTv && (dto.getStatus() == null || dto.getStatus().isEmpty()))) {
+                boolean needsDetails = isTv
+                        ? (dto.getNumberOfEpisodes() <= 0 || dto.getRuntime() <= 0 || dto.getStatus() == null || dto.getStatus().isEmpty())
+                        : (dto.getRuntime() <= 0);
+
+                if (needsDetails) {
                     try {
                         Response<TmdbMovieDto> response = (isTv
                                 ? TmdbClient.getApiService().getTvDetails(dto.getId(), BuildConfig.TMDB_API_KEY)
@@ -243,21 +251,47 @@ public class ExploreViewModel extends AndroidViewModel {
 
                         if (response.isSuccessful() && response.body() != null) {
                             TmdbMovieDto details = response.body();
-                            if (details.getRuntime() > 0) {
+                            if (details.getRuntime() > 0 && dto.getRuntime() != details.getRuntime()) {
                                 dto.setRuntime(details.getRuntime());
                                 updatedAny = true;
                             }
-                            if (details.getNumberOfEpisodes() > 0) {
+                            if (details.getNumberOfEpisodes() > 0 && dto.getNumberOfEpisodes() != details.getNumberOfEpisodes()) {
                                 dto.setNumberOfEpisodes(details.getNumberOfEpisodes());
                                 updatedAny = true;
                             }
-                            if (details.getStatus() != null && !details.getStatus().isEmpty()) {
+                            if (details.getStatus() != null && !details.getStatus().isEmpty() && !details.getStatus().equals(dto.getStatus())) {
                                 dto.setStatus(details.getStatus());
                                 updatedAny = true;
                             }
 
                             // Save to local Room DB
                             repository.insertMovie(toEntity(dto));
+                        }
+                    } catch (IOException ignored) {
+                        // Skipping network error
+                    }
+                }
+
+                if (dto.getWatchProviders() == null) {
+                    try {
+                        Response<TmdbWatchProvidersResponseDto> pResponse = (isTv
+                                ? TmdbClient.getApiService().getTvWatchProviders(dto.getId(), BuildConfig.TMDB_API_KEY)
+                                : TmdbClient.getApiService().getMovieWatchProviders(dto.getId(), BuildConfig.TMDB_API_KEY)
+                        ).execute();
+
+                        if (pResponse.isSuccessful() && pResponse.body() != null && pResponse.body().getResults() != null) {
+                            TmdbCountryWatchProvidersDto in = pResponse.body().getResults().get("IN");
+                            if (in != null) {
+                                List<WatchProviderItem> providers = LocalProviderMapper.parseWatchProviders(in);
+                                dto.setWatchProviders(providers);
+                                if (!providers.isEmpty()) {
+                                    updatedAny = true;
+                                }
+                            } else {
+                                dto.setWatchProviders(new ArrayList<>());
+                            }
+                        } else {
+                            dto.setWatchProviders(new ArrayList<>());
                         }
                     } catch (IOException ignored) {
                         // Skipping network error

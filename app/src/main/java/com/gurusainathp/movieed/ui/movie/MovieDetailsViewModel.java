@@ -151,58 +151,7 @@ public class MovieDetailsViewModel extends AndroidViewModel {
                             repository.updateProviderIds(tmdbId, csv);
                         }
 
-                        Map<Integer, WatchProviderItem> flatrateMap = new LinkedHashMap<>();
-                        Map<Integer, WatchProviderItem> paidMap = new LinkedHashMap<>();
-
-                        if (indiaProviders.getFlatrate() != null) {
-                            for (TmdbProviderDto p : indiaProviders.getFlatrate()) {
-                                int iconRes = LocalProviderMapper.getLocalDrawableRes(p);
-                                if (iconRes != 0) {
-                                    if (!flatrateMap.containsKey(iconRes)) {
-                                        WatchProviderItem item = new WatchProviderItem(p);
-                                        item.setFlatrate(true);
-                                        flatrateMap.put(iconRes, item);
-                                    }
-                                }
-                            }
-                        }
-
-                        if (indiaProviders.getRent() != null) {
-                            for (TmdbProviderDto p : indiaProviders.getRent()) {
-                                int iconRes = LocalProviderMapper.getLocalDrawableRes(p);
-                                if (iconRes != 0) {
-                                    WatchProviderItem item = paidMap.get(iconRes);
-                                    if (item == null) {
-                                        item = new WatchProviderItem(p);
-                                        paidMap.put(iconRes, item);
-                                    }
-                                    item.setRent(true);
-                                }
-                            }
-                        }
-
-                        if (indiaProviders.getBuy() != null) {
-                            for (TmdbProviderDto p : indiaProviders.getBuy()) {
-                                int iconRes = LocalProviderMapper.getLocalDrawableRes(p);
-                                if (iconRes != 0) {
-                                    WatchProviderItem item = paidMap.get(iconRes);
-                                    if (item == null) {
-                                        item = new WatchProviderItem(p);
-                                        paidMap.put(iconRes, item);
-                                    }
-                                    item.setBuy(true);
-                                }
-                            }
-                        }
-
-                        List<WatchProviderItem> flatrateList = new ArrayList<>(flatrateMap.values());
-                        List<WatchProviderItem> paidList = new ArrayList<>(paidMap.values());
-                        Collections.sort(paidList);
-
-                        List<WatchProviderItem> resultList = new ArrayList<>();
-                        resultList.addAll(flatrateList);
-                        resultList.addAll(paidList);
-
+                        List<WatchProviderItem> resultList = LocalProviderMapper.parseWatchProviders(indiaProviders);
                         providerList.setValue(resultList);
                     } else {
                         providerList.setValue(new ArrayList<>());

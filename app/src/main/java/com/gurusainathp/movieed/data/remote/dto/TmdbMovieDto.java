@@ -165,6 +165,16 @@ public class TmdbMovieDto {
         this.status = status;
     }
 
+    private List<WatchProviderItem> watchProviders;
+
+    public List<WatchProviderItem> getWatchProviders() {
+        return watchProviders;
+    }
+
+    public void setWatchProviders(List<WatchProviderItem> watchProviders) {
+        this.watchProviders = watchProviders;
+    }
+
     public int getNumberOfEpisodes() {
         return numberOfEpisodes;
     }
