@@ -76,9 +76,10 @@ public class MovieImageBentoAdapter extends RecyclerView.Adapter<RecyclerView.Vi
         if (holder instanceof BentoViewHolder) {
             BentoViewHolder bento = (BentoViewHolder) holder;
 
-            if (images.size() > 0) {
+            if (!images.isEmpty()) {
                 Glide.with(bento.itemView.getContext())
                         .load("https://image.tmdb.org/t/p/w500" + images.get(0).getFilePath())
+                        .centerCrop()
                         .into(bento.ivLarge);
                 bento.cardLarge.setVisibility(View.VISIBLE);
                 bento.cardLarge.setOnClickListener(v -> {
@@ -91,6 +92,7 @@ public class MovieImageBentoAdapter extends RecyclerView.Adapter<RecyclerView.Vi
             if (images.size() > 1) {
                 Glide.with(bento.itemView.getContext())
                         .load("https://image.tmdb.org/t/p/w500" + images.get(1).getFilePath())
+                        .centerCrop()
                         .into(bento.ivTop);
                 bento.cardTop.setVisibility(View.VISIBLE);
                 bento.cardTop.setOnClickListener(v -> {
@@ -103,6 +105,7 @@ public class MovieImageBentoAdapter extends RecyclerView.Adapter<RecyclerView.Vi
             if (images.size() > 2) {
                 Glide.with(bento.itemView.getContext())
                         .load("https://image.tmdb.org/t/p/w500" + images.get(2).getFilePath())
+                        .centerCrop()
                         .into(bento.ivBottom);
                 bento.cardBottom.setVisibility(View.VISIBLE);
 
@@ -149,6 +152,7 @@ public class MovieImageBentoAdapter extends RecyclerView.Adapter<RecyclerView.Vi
                 TmdbImageDto image = images.get(imageIndex);
                 Glide.with(grid.itemView.getContext())
                         .load("https://image.tmdb.org/t/p/w500" + image.getFilePath())
+                        .centerCrop()
                         .into(grid.ivGrid);
 
                 grid.itemView.post(() -> {
