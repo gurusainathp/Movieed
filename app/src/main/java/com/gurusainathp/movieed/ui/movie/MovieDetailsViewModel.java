@@ -43,6 +43,7 @@ public class MovieDetailsViewModel extends AndroidViewModel {
     private final MutableLiveData<List<TmdbCrewDto>> crewList = new MutableLiveData<>();
     private final MutableLiveData<List<WatchProviderItem>> providerList = new MutableLiveData<>();
     private final MutableLiveData<List<TmdbMovieDto>> recommendationList = new MutableLiveData<>();
+    private final MutableLiveData<List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto>> imageList = new MutableLiveData<>();
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
 
     public MovieDetailsViewModel(@NonNull Application application) {
@@ -68,6 +69,10 @@ public class MovieDetailsViewModel extends AndroidViewModel {
 
     public LiveData<List<TmdbMovieDto>> getRecommendationList() {
         return recommendationList;
+    }
+
+    public LiveData<List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto>> getImageList() {
+        return imageList;
     }
 
     public LiveData<String> getErrorMessage() {
@@ -184,6 +189,34 @@ public class MovieDetailsViewModel extends AndroidViewModel {
             @Override
             public void onFailure(@NonNull Call<TmdbMovieResponseDto> call, @NonNull Throwable t) {
                 recommendationList.setValue(new ArrayList<>());
+            }
+        });
+
+        Call<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> imagesCall = isTv ?
+                TmdbClient.getApiService().getTvImages(tmdbId, BuildConfig.TMDB_API_KEY) :
+                TmdbClient.getApiService().getMovieImages(tmdbId, BuildConfig.TMDB_API_KEY);
+
+        imagesCall.enqueue(new Callback<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto>() {
+            @Override
+            public void onResponse(@NonNull Call<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> call,
+                                   @NonNull Response<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto> allImages = new ArrayList<>();
+                    if (response.body().getBackdrops() != null) {
+                        allImages.addAll(response.body().getBackdrops());
+                    }
+                    if (response.body().getPosters() != null && allImages.isEmpty()) {
+                        allImages.addAll(response.body().getPosters());
+                    }
+                    imageList.setValue(allImages);
+                } else {
+                    imageList.setValue(new ArrayList<>());
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> call, @NonNull Throwable t) {
+                imageList.setValue(new ArrayList<>());
             }
         });
     }

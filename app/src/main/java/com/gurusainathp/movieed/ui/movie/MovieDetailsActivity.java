@@ -83,6 +83,10 @@ public class MovieDetailsActivity extends AppCompatActivity {
     private RecyclerView rvRecommendations;
     private com.gurusainathp.movieed.ui.HomeMovieAdapter recommendationAdapter;
     private TextView tvRecommendationsHeader;
+    private RecyclerView rvImages;
+    private MovieImageThumbnailAdapter imageAdapter;
+    private TextView tvPhotosHeader;
+    private List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto> currentImageList = new ArrayList<>();
 
     private TmdbMovieDto currentMovieDto;
     private MovieLogEntity currentLogEntity;
@@ -155,6 +159,17 @@ public class MovieDetailsActivity extends AppCompatActivity {
             }
         });
         rvRecommendations.setAdapter(recommendationAdapter);
+
+        tvPhotosHeader = findViewById(R.id.tv_photos_header);
+        rvImages = findViewById(R.id.rv_movie_images);
+        rvImages.setLayoutManager(new androidx.recyclerview.widget.GridLayoutManager(this, 2, androidx.recyclerview.widget.LinearLayoutManager.HORIZONTAL, false));
+        imageAdapter = new MovieImageThumbnailAdapter(position -> {
+            if (!currentImageList.isEmpty()) {
+                FullscreenImageDialogFragment dialog = FullscreenImageDialogFragment.newInstance(currentImageList, position);
+                dialog.show(getSupportFragmentManager(), "fullscreen_images");
+            }
+        });
+        rvImages.setAdapter(imageAdapter);
 
         if (tvTypeBadge != null) {
             tvTypeBadge.setText(isTv ? "Series" : "Movie");
@@ -341,6 +356,22 @@ public class MovieDetailsActivity extends AppCompatActivity {
                 rvRecommendations.setVisibility(View.GONE);
                 if (tvRecommendationsHeader != null)
                     tvRecommendationsHeader.setVisibility(View.GONE);
+            }
+        });
+
+        viewModel.getImageList().observe(this, images -> {
+            if (images != null && !images.isEmpty()) {
+                currentImageList = images;
+                imageAdapter.setImages(images);
+                rvImages.setVisibility(View.VISIBLE);
+                if (tvPhotosHeader != null) {
+                    tvPhotosHeader.setVisibility(View.VISIBLE);
+                }
+            } else {
+                rvImages.setVisibility(View.GONE);
+                if (tvPhotosHeader != null) {
+                    tvPhotosHeader.setVisibility(View.GONE);
+                }
             }
         });
 
