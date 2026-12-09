@@ -127,24 +127,6 @@ public class MovieImageBentoAdapter extends RecyclerView.Adapter<RecyclerView.Vi
                 bento.cardBottom.setVisibility(View.GONE);
             }
 
-            bento.itemView.post(() -> {
-                int totalWidth = bento.itemView.getWidth();
-                if (totalWidth > 0) {
-                    int unitWidth = totalWidth / 3;
-                    ViewGroup.LayoutParams largeParams = bento.cardLarge.getLayoutParams();
-                    largeParams.height = unitWidth * 2;
-                    bento.cardLarge.setLayoutParams(largeParams);
-
-                    ViewGroup.LayoutParams topParams = bento.cardTop.getLayoutParams();
-                    topParams.height = unitWidth;
-                    bento.cardTop.setLayoutParams(topParams);
-
-                    ViewGroup.LayoutParams botParams = bento.cardBottom.getLayoutParams();
-                    botParams.height = unitWidth;
-                    bento.cardBottom.setLayoutParams(botParams);
-                }
-            });
-
         } else if (holder instanceof GridViewHolder) {
             GridViewHolder grid = (GridViewHolder) holder;
             int imageIndex = position + 2;
@@ -154,15 +136,6 @@ public class MovieImageBentoAdapter extends RecyclerView.Adapter<RecyclerView.Vi
                         .load("https://image.tmdb.org/t/p/w500" + image.getFilePath())
                         .centerCrop()
                         .into(grid.ivGrid);
-
-                grid.itemView.post(() -> {
-                    int width = grid.itemView.getWidth();
-                    if (width > 0) {
-                        ViewGroup.LayoutParams params = grid.itemView.getLayoutParams();
-                        params.height = width;
-                        grid.itemView.setLayoutParams(params);
-                    }
-                });
 
                 boolean showMore = (imageIndex == MAX_VISIBLE - 1) && (images.size() > MAX_VISIBLE);
                 if (showMore) {

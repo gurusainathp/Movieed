@@ -7,7 +7,7 @@
     android:orientation="horizontal">
 
     <!-- Large Highlight Image (Left, takes 2 parts width) -->
-    <com.google.android.material.card.MaterialCardView
+    <com.gurusainathp.movieed.ui.movie.SquareCardView
         android:id="@+id/card_bento_large"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -25,7 +25,7 @@
             android:contentDescription="@null"
             android:scaleType="centerCrop"
             tools:src="@tools:sample/backgrounds/scenic" />
-    </com.google.android.material.card.MaterialCardView>
+    </com.gurusainathp.movieed.ui.movie.SquareCardView>
 
     <!-- Right Stack (Top and Bottom normal square images) -->
     <LinearLayout
@@ -36,7 +36,7 @@
         android:layout_marginStart="0dp"
         android:orientation="vertical">
 
-        <com.google.android.material.card.MaterialCardView
+        <com.gurusainathp.movieed.ui.movie.SquareCardView
             android:id="@+id/card_bento_top"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -58,9 +58,9 @@
                     android:scaleType="centerCrop"
                     tools:src="@tools:sample/backgrounds/scenic" />
             </FrameLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.gurusainathp.movieed.ui.movie.SquareCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.gurusainathp.movieed.ui.movie.SquareCardView
             android:id="@+id/card_bento_bottom"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -100,7 +100,7 @@
                     android:visibility="gone"
                     tools:text="+12 more" />
             </FrameLayout>
-        </com.google.android.material.card.MaterialCardView>
+        </com.gurusainathp.movieed.ui.movie.SquareCardView>
 
     </LinearLayout>
 
