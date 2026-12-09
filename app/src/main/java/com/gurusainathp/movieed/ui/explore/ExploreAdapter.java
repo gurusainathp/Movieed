@@ -8,7 +8,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
-import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -61,45 +60,19 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
             return;
         }
 
-        DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
-            @Override
-            public int getOldListSize() {
-                return items.size();
-            }
-
-            @Override
-            public int getNewListSize() {
-                return newItems.size();
-            }
-
-            @Override
-            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
-                RecommendedMovie oldItem = items.get(oldItemPosition);
-                RecommendedMovie newItem = newItems.get(newItemPosition);
-                if (oldItem == null || newItem == null) return false;
-                if (oldItem.getMovie() == null || newItem.getMovie() == null) return false;
-                return oldItem.getMovie().getId() == newItem.getMovie().getId();
-            }
-
-            @Override
-            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
-                RecommendedMovie oldItem = items.get(oldItemPosition);
-                RecommendedMovie newItem = newItems.get(newItemPosition);
-                if (oldItem == null || newItem == null) return false;
-                TmdbMovieDto oldMovie = oldItem.getMovie();
-                TmdbMovieDto newMovie = newItem.getMovie();
-                if (oldMovie == null || newMovie == null) return false;
-
-                return Objects.equals(oldMovie.getStatus(), newMovie.getStatus())
-                        && oldMovie.getRuntime() == newMovie.getRuntime()
-                        && oldMovie.getNumberOfEpisodes() == newMovie.getNumberOfEpisodes()
-                        && Objects.equals(oldMovie.getWatchProviders(), newMovie.getWatchProviders());
-            }
-        });
+        int oldSize = items.size();
+        int newSize = newItems.size();
 
         items.clear();
         items.addAll(newItems);
-        diffResult.dispatchUpdatesTo(this);
+
+        if (oldSize == 0) {
+            notifyItemRangeInserted(0, newSize);
+        } else if (newSize > oldSize && items.get(0) == newItems.get(0)) {
+            notifyItemRangeInserted(oldSize, newSize - oldSize);
+        } else {
+            notifyDataSetChanged();
+        }
     }
 
     public void setLogsMap(Map<Long, MovieLogEntity> map) {
@@ -146,7 +119,6 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
         private final TextView tvReadMore;
         private final MaterialButton btnWatchlist;
         private final MaterialButton btnRate;
-        private boolean isOverviewExpanded = false;
 
         ExploreViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -189,19 +161,6 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 rvProviders.setRecycledViewPool(providerViewPool);
             } else {
                 providerAdapter = null;
-            }
-
-            if (tvReadMore != null && tvOverview != null) {
-                tvReadMore.setOnClickListener(v -> {
-                    isOverviewExpanded = !isOverviewExpanded;
-                    if (isOverviewExpanded) {
-                        tvOverview.setMaxLines(Integer.MAX_VALUE);
-                        tvReadMore.setText("Read Less");
-                    } else {
-                        tvOverview.setMaxLines(4);
-                        tvReadMore.setText("Read More");
-                    }
-                });
             }
         }
 
@@ -336,16 +295,41 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 tvStatVotes.setText(formatVoteCount(movie.getVoteCount()));
             }
 
-            // Overview & Read More
+            // Overview & Read More (Redirects to Details)
             if (tvOverview != null) {
-                if (movie.getOverview() != null && !movie.getOverview().isEmpty()) {
-                    tvOverview.setText(movie.getOverview());
+                String overview = movie.getOverview();
+                if (overview != null && !overview.trim().isEmpty()) {
+                    tvOverview.setText(overview);
+                    tvOverview.setMaxLines(4);
                     if (tvReadMore != null) {
-                        tvReadMore.setVisibility(View.VISIBLE);
+                        tvReadMore.setText("Read More");
+                        tvReadMore.setOnClickListener(v -> {
+                            if (actionListener != null) {
+                                actionListener.onMovieClick(movie);
+                            }
+                        });
+
+                        if (overview.length() < 120) {
+                            if (tvReadMore.getVisibility() != View.GONE) {
+                                tvReadMore.setVisibility(View.GONE);
+                            }
+                        } else {
+                            tvOverview.post(() -> {
+                                android.text.Layout layout = tvOverview.getLayout();
+                                if (layout != null) {
+                                    int lineCount = layout.getLineCount();
+                                    boolean isTruncated = lineCount > 0 && layout.getEllipsisCount(lineCount - 1) > 0;
+                                    int targetVis = isTruncated ? View.VISIBLE : View.GONE;
+                                    if (tvReadMore.getVisibility() != targetVis) {
+                                        tvReadMore.setVisibility(targetVis);
+                                    }
+                                }
+                            });
+                        }
                     }
                 } else {
                     tvOverview.setText("No overview available.");
-                    if (tvReadMore != null) {
+                    if (tvReadMore != null && tvReadMore.getVisibility() != View.GONE) {
                         tvReadMore.setVisibility(View.GONE);
                     }
                 }

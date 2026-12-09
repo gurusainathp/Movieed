@@ -202,14 +202,33 @@ public class MovieDetailsActivity extends AppCompatActivity {
                 if (releaseDate != null && releaseDate.length() >= 4) {
                     tvYear.setText(releaseDate.substring(0, 4));
                 }
-                if (dto.getOverview() != null && !dto.getOverview().isEmpty()) {
+                if (dto.getOverview() != null && !dto.getOverview().trim().isEmpty()) {
                     tvOverview.setText(dto.getOverview());
+                    tvOverview.setMaxLines(4);
+                    isOverviewExpanded = false;
                     if (tvReadMore != null) {
-                        tvReadMore.setVisibility(View.VISIBLE);
+                        tvReadMore.setText("Read More");
+                        if (dto.getOverview().length() < 120) {
+                            if (tvReadMore.getVisibility() != View.GONE) {
+                                tvReadMore.setVisibility(View.GONE);
+                            }
+                        } else {
+                            tvOverview.post(() -> {
+                                android.text.Layout layout = tvOverview.getLayout();
+                                if (layout != null) {
+                                    int lineCount = layout.getLineCount();
+                                    boolean isTruncated = lineCount > 0 && layout.getEllipsisCount(lineCount - 1) > 0;
+                                    int targetVis = isTruncated ? View.VISIBLE : View.GONE;
+                                    if (tvReadMore.getVisibility() != targetVis) {
+                                        tvReadMore.setVisibility(targetVis);
+                                    }
+                                }
+                            });
+                        }
                     }
                 } else {
                     tvOverview.setText("No overview available.");
-                    if (tvReadMore != null) {
+                    if (tvReadMore != null && tvReadMore.getVisibility() != View.GONE) {
                         tvReadMore.setVisibility(View.GONE);
                     }
                 }
