@@ -58,4 +58,17 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- Bottom Filmstrip Thumbnail Bar -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rv_filmstrip"
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="24dp"
+        android:clipToPadding="false"
+        android:orientation="horizontal"
+        android:scrollbars="none"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+        tools:listitem="@layout/item_filmstrip_thumbnail" />
+
 </FrameLayout>

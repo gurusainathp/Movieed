@@ -1,6 +1,7 @@
 package com.gurusainathp.movieed.ui.movie;
 
 import android.os.Bundle;
+import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,6 +11,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.LinearSmoothScroller;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.gurusainathp.movieed.R;
@@ -49,6 +53,7 @@ public class FullscreenImageDialogFragment extends DialogFragment {
         super.onViewCreated(view, savedInstanceState);
 
         ViewPager2 viewPager = view.findViewById(R.id.view_pager_images);
+        RecyclerView rvFilmstrip = view.findViewById(R.id.rv_filmstrip);
         ImageButton btnClose = view.findViewById(R.id.btn_close_fullscreen);
         TextView tvCounter = view.findViewById(R.id.tv_image_counter);
 
@@ -61,6 +66,28 @@ public class FullscreenImageDialogFragment extends DialogFragment {
         adapter.setImages(images);
         viewPager.setAdapter(adapter);
 
+        final FilmstripAdapter[] adapterHolder = new FilmstripAdapter[1];
+        adapterHolder[0] = new FilmstripAdapter(position -> {
+            viewPager.setCurrentItem(position, true);
+            adapterHolder[0].setSelectedIndex(position);
+            smoothScrollToCenter(rvFilmstrip, position);
+        });
+        FilmstripAdapter filmstripAdapter = adapterHolder[0];
+
+        rvFilmstrip.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
+        rvFilmstrip.setAdapter(filmstripAdapter);
+        filmstripAdapter.setImages(images);
+        filmstripAdapter.setSelectedIndex(initialIndex);
+
+        rvFilmstrip.post(() -> {
+            int rvWidth = rvFilmstrip.getWidth();
+            int itemWidth = (int) (64 * getResources().getDisplayMetrics().density); // 56dp item + 8dp total horizontal margins
+            int padding = (rvWidth - itemWidth) / 2;
+            rvFilmstrip.setPadding(Math.max(0, padding), 0, Math.max(0, padding), 0);
+            rvFilmstrip.setClipToPadding(false);
+            smoothScrollToCenter(rvFilmstrip, initialIndex);
+        });
+
         if (initialIndex >= 0 && initialIndex < images.size()) {
             viewPager.setCurrentItem(initialIndex, false);
         }
@@ -72,10 +99,30 @@ public class FullscreenImageDialogFragment extends DialogFragment {
             public void onPageSelected(int position) {
                 super.onPageSelected(position);
                 updateCounter(tvCounter, position + 1, images.size());
+                filmstripAdapter.setSelectedIndex(position);
+                smoothScrollToCenter(rvFilmstrip, position);
             }
         });
 
         btnClose.setOnClickListener(v -> dismiss());
+    }
+
+    private void smoothScrollToCenter(RecyclerView recyclerView, int position) {
+        LinearSmoothScroller smoothScroller = new LinearSmoothScroller(recyclerView.getContext()) {
+            @Override
+            public int calculateDtToFit(int viewStart, int viewEnd, int boxStart, int boxEnd, int snapPreference) {
+                return (boxStart + (boxEnd - boxStart) / 2) - (viewStart + (viewEnd - viewStart) / 2);
+            }
+
+            @Override
+            protected float calculateSpeedPerPixel(DisplayMetrics displayMetrics) {
+                return 60f / displayMetrics.densityDpi;
+            }
+        };
+        smoothScroller.setTargetPosition(position);
+        if (recyclerView.getLayoutManager() != null) {
+            recyclerView.getLayoutManager().startSmoothScroll(smoothScroller);
+        }
     }
 
     private void updateCounter(TextView tvCounter, int current, int total) {
