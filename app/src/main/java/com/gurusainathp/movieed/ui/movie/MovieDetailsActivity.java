@@ -84,7 +84,7 @@ public class MovieDetailsActivity extends AppCompatActivity {
     private com.gurusainathp.movieed.ui.HomeMovieAdapter recommendationAdapter;
     private TextView tvRecommendationsHeader;
     private RecyclerView rvImages;
-    private MovieImageThumbnailAdapter imageAdapter;
+    private MovieImageBentoAdapter imageAdapter;
     private TextView tvPhotosHeader;
     private List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto> currentImageList = new ArrayList<>();
 
@@ -162,8 +162,15 @@ public class MovieDetailsActivity extends AppCompatActivity {
 
         tvPhotosHeader = findViewById(R.id.tv_photos_header);
         rvImages = findViewById(R.id.rv_movie_images);
-        rvImages.setLayoutManager(new androidx.recyclerview.widget.GridLayoutManager(this, 2, androidx.recyclerview.widget.LinearLayoutManager.HORIZONTAL, false));
-        imageAdapter = new MovieImageThumbnailAdapter(position -> {
+        androidx.recyclerview.widget.GridLayoutManager gridLayoutManager = new androidx.recyclerview.widget.GridLayoutManager(this, 3);
+        gridLayoutManager.setSpanSizeLookup(new androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                return position == 0 ? 3 : 1;
+            }
+        });
+        rvImages.setLayoutManager(gridLayoutManager);
+        imageAdapter = new MovieImageBentoAdapter(position -> {
             if (!currentImageList.isEmpty()) {
                 FullscreenImageDialogFragment dialog = FullscreenImageDialogFragment.newInstance(currentImageList, position);
                 dialog.show(getSupportFragmentManager(), "fullscreen_images");
