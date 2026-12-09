@@ -14,7 +14,7 @@ public class TmdbClient {
     public static TmdbApiService getApiService() {
         if (apiService == null) {
             HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
-            logging.setLevel(HttpLoggingInterceptor.Level.BODY);
+            logging.setLevel(HttpLoggingInterceptor.Level.BASIC);
 
             Dispatcher dispatcher = new Dispatcher();
             dispatcher.setMaxRequests(64);
