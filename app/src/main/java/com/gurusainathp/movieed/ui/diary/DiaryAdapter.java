@@ -9,6 +9,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -18,6 +19,7 @@ import com.gurusainathp.movieed.data.local.entity.MovieLogWithDetails;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class DiaryAdapter extends RecyclerView.Adapter<DiaryAdapter.DiaryViewHolder> {
 
@@ -46,11 +48,54 @@ public class DiaryAdapter extends RecyclerView.Adapter<DiaryAdapter.DiaryViewHol
     }
 
     public void setItems(List<MovieLogWithDetails> newItems) {
-        items.clear();
-        if (newItems != null) {
-            items.addAll(newItems);
+        if (newItems == null || newItems.isEmpty()) {
+            int oldSize = items.size();
+            items.clear();
+            if (oldSize > 0) notifyItemRangeRemoved(0, oldSize);
+            return;
         }
-        notifyDataSetChanged();
+
+        DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return items.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return newItems.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                MovieLogWithDetails oldItem = items.get(oldItemPosition);
+                MovieLogWithDetails newItem = newItems.get(newItemPosition);
+                if (oldItem == null || newItem == null) return false;
+                if (oldItem.log == null || newItem.log == null) return false;
+                return oldItem.log.getMovieId() == newItem.log.getMovieId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                MovieLogWithDetails oldItem = items.get(oldItemPosition);
+                MovieLogWithDetails newItem = newItems.get(newItemPosition);
+                if (oldItem == null || newItem == null) return false;
+                if (oldItem.log == null || newItem.log == null) return false;
+
+                boolean sameReaction = Objects.equals(oldItem.log.getReaction(), newItem.log.getReaction());
+                boolean sameWatchlist = oldItem.log.isWatchlist() == newItem.log.isWatchlist();
+
+                String oldPoster = oldItem.movie != null ? oldItem.movie.getPosterPath() : null;
+                String newPoster = newItem.movie != null ? newItem.movie.getPosterPath() : null;
+                boolean samePoster = Objects.equals(oldPoster, newPoster);
+
+                return sameReaction && sameWatchlist && samePoster;
+            }
+        });
+
+        items.clear();
+        items.addAll(newItems);
+        diffResult.dispatchUpdatesTo(this);
     }
 
     @NonNull

@@ -104,6 +104,7 @@ public class DiaryTabFragment extends Fragment implements DiaryFilterBar.DataPro
 
         rvGrid.setLayoutManager(new GridLayoutManager(requireContext(), 3));
         rvGrid.setAdapter(adapter);
+        rvGrid.setHasFixedSize(true);
 
         filterBar = new DiaryFilterBar(view, tabType == TAB_WATCHED, this, state -> applyFilterAndRender());
 

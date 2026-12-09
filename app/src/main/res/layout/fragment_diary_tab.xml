@@ -77,53 +77,39 @@
         </LinearLayout>
     </com.gurusainathp.movieed.ui.diary.NestedHorizontalScrollView>
 
-    <androidx.core.widget.NestedScrollView
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:fillViewport="true">
+        android:layout_weight="1">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
+        <!-- Empty state -->
+        <TextView
+            android:id="@+id/tv_tab_empty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="32dp">
+            android:layout_gravity="center"
+            android:layout_marginHorizontal="40dp"
+            android:drawablePadding="14dp"
+            android:drawableTint="@color/movieed_text_secondary"
+            android:drawableTop="@drawable/ic_empty_film"
+            android:gravity="center"
+            android:lineSpacingExtra="3dp"
+            android:text="No items found."
+            android:textColor="@color/movieed_text_secondary"
+            android:textSize="15sp" />
 
-            <!-- Empty state -->
-            <TextView
-                android:id="@+id/tv_tab_empty"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="40dp"
-                android:drawablePadding="14dp"
-                android:drawableTint="@color/movieed_text_secondary"
-                android:drawableTop="@drawable/ic_empty_film"
-                android:gravity="center"
-                android:lineSpacingExtra="3dp"
-                android:text="No items found."
-                android:textColor="@color/movieed_text_secondary"
-                android:textSize="15sp"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_tab_grid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="32dp"
+            app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
+            app:spanCount="3"
+            tools:listitem="@layout/item_diary_grid" />
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rv_tab_grid"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:clipToPadding="false"
-                android:nestedScrollingEnabled="false"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="4dp"
-                app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:spanCount="3"
-                tools:listitem="@layout/item_diary_grid" />
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
-    </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
 
 </LinearLayout>

@@ -35,6 +35,8 @@ public class DiaryFragment extends Fragment {
         TabLayout tabLayout = view.findViewById(R.id.tl_diary_tabs);
         ViewPager2 viewPager = view.findViewById(R.id.vp_diary_pager);
 
+        viewPager.setOffscreenPageLimit(1);
+
         DiaryPagerAdapter adapter = new DiaryPagerAdapter(this);
         viewPager.setAdapter(adapter);
 
