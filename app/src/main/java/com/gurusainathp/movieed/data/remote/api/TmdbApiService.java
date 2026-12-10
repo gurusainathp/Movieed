@@ -5,6 +5,7 @@ import com.gurusainathp.movieed.data.remote.dto.TmdbCreditsResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbPersonDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbVideosResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
 
 import retrofit2.Call;
@@ -123,6 +124,18 @@ public interface TmdbApiService {
 
     @GET("tv/{tv_id}/images")
     Call<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> getTvImages(
+            @Path("tv_id") int tvId,
+            @Query("api_key") String apiKey
+    );
+
+    @GET("movie/{movie_id}/videos")
+    Call<TmdbVideosResponseDto> getMovieVideos(
+            @Path("movie_id") int movieId,
+            @Query("api_key") String apiKey
+    );
+
+    @GET("tv/{tv_id}/videos")
+    Call<TmdbVideosResponseDto> getTvVideos(
             @Path("tv_id") int tvId,
             @Query("api_key") String apiKey
     );

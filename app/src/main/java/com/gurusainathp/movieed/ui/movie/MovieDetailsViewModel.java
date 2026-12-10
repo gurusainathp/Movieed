@@ -18,6 +18,8 @@ import com.gurusainathp.movieed.data.remote.dto.TmdbCrewDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbProviderDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbVideoDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbVideosResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.WatchProviderItem;
 import com.gurusainathp.movieed.data.repository.MovieRepository;
@@ -44,6 +46,7 @@ public class MovieDetailsViewModel extends AndroidViewModel {
     private final MutableLiveData<List<WatchProviderItem>> providerList = new MutableLiveData<>();
     private final MutableLiveData<List<TmdbMovieDto>> recommendationList = new MutableLiveData<>();
     private final MutableLiveData<List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto>> imageList = new MutableLiveData<>();
+    private final MutableLiveData<List<TmdbVideoDto>> videoList = new MutableLiveData<>();
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
 
     public MovieDetailsViewModel(@NonNull Application application) {
@@ -73,6 +76,10 @@ public class MovieDetailsViewModel extends AndroidViewModel {
 
     public LiveData<List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto>> getImageList() {
         return imageList;
+    }
+
+    public LiveData<List<TmdbVideoDto>> getVideoList() {
+        return videoList;
     }
 
     public LiveData<String> getErrorMessage() {
@@ -219,6 +226,50 @@ public class MovieDetailsViewModel extends AndroidViewModel {
                 imageList.setValue(new ArrayList<>());
             }
         });
+
+        Call<TmdbVideosResponseDto> videosCall = isTv ?
+                TmdbClient.getApiService().getTvVideos(tmdbId, BuildConfig.TMDB_API_KEY) :
+                TmdbClient.getApiService().getMovieVideos(tmdbId, BuildConfig.TMDB_API_KEY);
+
+        videosCall.enqueue(new Callback<>() {
+            @Override
+            public void onResponse(@NonNull Call<TmdbVideosResponseDto> call,
+                                   @NonNull Response<TmdbVideosResponseDto> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getResults() != null) {
+                    List<TmdbVideoDto> rawVideos = response.body().getResults();
+                    List<TmdbVideoDto> youtubeVideos = new ArrayList<>();
+                    for (TmdbVideoDto v : rawVideos) {
+                        if (v != null && "YouTube".equalsIgnoreCase(v.getSite()) && v.getKey() != null && !v.getKey().isEmpty()) {
+                            youtubeVideos.add(v);
+                        }
+                    }
+                    youtubeVideos.sort((v1, v2) -> {
+                        int score1 = getVideoTypePriority(v1);
+                        int score2 = getVideoTypePriority(v2);
+                        return Integer.compare(score1, score2);
+                    });
+                    videoList.setValue(youtubeVideos);
+                } else {
+                    videoList.setValue(new ArrayList<>());
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<TmdbVideosResponseDto> call, @NonNull Throwable t) {
+                videoList.setValue(new ArrayList<>());
+            }
+        });
+    }
+
+    private int getVideoTypePriority(TmdbVideoDto video) {
+        if (video == null || video.getType() == null) return 99;
+        String type = video.getType().toLowerCase();
+        if (type.contains("trailer")) return 0;
+        if (type.contains("teaser")) return 1;
+        if (type.contains("clip")) return 2;
+        if (type.contains("featurette")) return 3;
+        if (type.contains("behind")) return 4;
+        return 5;
     }
 
     public void toggleWatchlist(TmdbMovieDto dto, boolean isTv, MovieLogEntity existingLog) {

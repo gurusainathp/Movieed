@@ -20,6 +20,7 @@ import com.gurusainathp.movieed.R;
 import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
 import com.gurusainathp.movieed.data.remote.dto.TmdbGenreDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbVideoDto;
 import com.gurusainathp.movieed.domain.model.Movie;
 import com.gurusainathp.movieed.domain.util.GenreMapper;
 import com.gurusainathp.movieed.ui.person.PersonDetailsActivity;
@@ -87,6 +88,24 @@ public class MovieDetailsActivity extends AppCompatActivity {
     private MovieImageBentoAdapter imageAdapter;
     private TextView tvPhotosHeader;
     private List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto> currentImageList = new ArrayList<>();
+
+    private View layoutVideosHeader;
+    private TextView tvVideosCounter;
+    private com.google.android.material.card.MaterialCardView cardVideoPlayer;
+    private ImageView ivVideoThumbnail;
+    private View viewThumbnailScrim;
+    private ImageView btnVideoPlay;
+    private android.webkit.WebView wvVideoPlayer;
+    private android.widget.ImageButton btnChevronLeft;
+    private android.widget.ImageButton btnChevronRight;
+    private TextView tvVideoTypeBadge;
+    private TextView tvVideoTitle;
+    private RecyclerView rvVideoStrip;
+    private VideoThumbnailAdapter videoAdapter;
+
+    private List<TmdbVideoDto> currentVideoList = new ArrayList<>();
+    private int currentVideoIndex = 0;
+    private boolean isVideoPlaying = false;
 
     private TmdbMovieDto currentMovieDto;
     private MovieLogEntity currentLogEntity;
@@ -177,6 +196,53 @@ public class MovieDetailsActivity extends AppCompatActivity {
             }
         });
         rvImages.setAdapter(imageAdapter);
+
+        layoutVideosHeader = findViewById(R.id.layout_videos_header);
+        tvVideosCounter = findViewById(R.id.tv_videos_counter);
+        cardVideoPlayer = findViewById(R.id.card_video_player);
+        ivVideoThumbnail = findViewById(R.id.iv_video_thumbnail);
+        viewThumbnailScrim = findViewById(R.id.view_thumbnail_scrim);
+        btnVideoPlay = findViewById(R.id.btn_video_play);
+        wvVideoPlayer = findViewById(R.id.wv_video_player);
+        btnChevronLeft = findViewById(R.id.btn_chevron_left);
+        btnChevronRight = findViewById(R.id.btn_chevron_right);
+        tvVideoTypeBadge = findViewById(R.id.tv_video_type_badge);
+        tvVideoTitle = findViewById(R.id.tv_video_title);
+        rvVideoStrip = findViewById(R.id.rv_video_strip);
+
+        if (wvVideoPlayer != null) {
+            android.webkit.WebSettings webSettings = wvVideoPlayer.getSettings();
+            webSettings.setJavaScriptEnabled(true);
+            webSettings.setDomStorageEnabled(true);
+            webSettings.setMediaPlaybackRequiresUserGesture(false);
+            wvVideoPlayer.setWebChromeClient(new android.webkit.WebChromeClient());
+            wvVideoPlayer.setWebViewClient(new android.webkit.WebViewClient());
+        }
+
+        videoAdapter = new VideoThumbnailAdapter((position, video) -> selectVideo(position, isVideoPlaying));
+        rvVideoStrip.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        rvVideoStrip.setAdapter(videoAdapter);
+
+        if (btnVideoPlay != null) {
+            btnVideoPlay.setOnClickListener(v -> playActiveVideo());
+        }
+        if (ivVideoThumbnail != null) {
+            ivVideoThumbnail.setOnClickListener(v -> playActiveVideo());
+        }
+        if (btnChevronLeft != null) {
+            btnChevronLeft.setOnClickListener(v -> {
+                if (currentVideoIndex > 0) {
+                    selectVideo(currentVideoIndex - 1, isVideoPlaying);
+                }
+            });
+        }
+        if (btnChevronRight != null) {
+            btnChevronRight.setOnClickListener(v -> {
+                if (currentVideoList != null && currentVideoIndex < currentVideoList.size() - 1) {
+                    selectVideo(currentVideoIndex + 1, isVideoPlaying);
+                }
+            });
+        }
 
         if (tvTypeBadge != null) {
             tvTypeBadge.setText(isTv ? "Series" : "Movie");
@@ -382,6 +448,28 @@ public class MovieDetailsActivity extends AppCompatActivity {
             }
         });
 
+        viewModel.getVideoList().observe(this, videos -> {
+            if (videos != null && !videos.isEmpty()) {
+                currentVideoList = videos;
+                currentVideoIndex = 0;
+                isVideoPlaying = false;
+                videoAdapter.setVideos(videos);
+
+                if (layoutVideosHeader != null) layoutVideosHeader.setVisibility(View.VISIBLE);
+                if (cardVideoPlayer != null) cardVideoPlayer.setVisibility(View.VISIBLE);
+                if (rvVideoStrip != null) {
+                    rvVideoStrip.setVisibility(videos.size() > 1 ? View.VISIBLE : View.GONE);
+                }
+
+                resetVideoToThumbnail();
+                updateVideoUI();
+            } else {
+                if (layoutVideosHeader != null) layoutVideosHeader.setVisibility(View.GONE);
+                if (cardVideoPlayer != null) cardVideoPlayer.setVisibility(View.GONE);
+                if (rvVideoStrip != null) rvVideoStrip.setVisibility(View.GONE);
+            }
+        });
+
         viewModel.getMovieByTmdbId(tmdbId).observe(this, movieEntity -> {
             // Local entity update if needed
         });
@@ -502,5 +590,107 @@ public class MovieDetailsActivity extends AppCompatActivity {
             }
         });
         fragment.show(getSupportFragmentManager(), "reaction_picker");
+    }
+
+    private void selectVideo(int index, boolean shouldAutoPlay) {
+        if (currentVideoList == null || currentVideoList.isEmpty()) return;
+        if (index < 0 || index >= currentVideoList.size()) return;
+
+        currentVideoIndex = index;
+        videoAdapter.setSelectedPosition(currentVideoIndex);
+        if (rvVideoStrip != null) {
+            rvVideoStrip.smoothScrollToPosition(currentVideoIndex);
+        }
+        updateVideoUI();
+
+        if (shouldAutoPlay) {
+            playActiveVideo();
+        } else {
+            resetVideoToThumbnail();
+        }
+    }
+
+    private void updateVideoUI() {
+        if (currentVideoList == null || currentVideoList.isEmpty()) return;
+        TmdbVideoDto video = currentVideoList.get(currentVideoIndex);
+
+        tvVideoTitle.setText(video.getName() != null ? video.getName() : "");
+        if (video.getType() != null && !video.getType().trim().isEmpty()) {
+            tvVideoTypeBadge.setText(video.getType().toUpperCase());
+            tvVideoTypeBadge.setVisibility(View.VISIBLE);
+        } else {
+            tvVideoTypeBadge.setVisibility(View.GONE);
+        }
+
+        if (tvVideosCounter != null) {
+            tvVideosCounter.setText((currentVideoIndex + 1) + " / " + currentVideoList.size());
+        }
+
+        if (btnChevronLeft != null) {
+            btnChevronLeft.setEnabled(currentVideoIndex > 0);
+            btnChevronLeft.setAlpha(currentVideoIndex > 0 ? 1.0f : 0.3f);
+        }
+        if (btnChevronRight != null) {
+            btnChevronRight.setEnabled(currentVideoIndex < currentVideoList.size() - 1);
+            btnChevronRight.setAlpha(currentVideoIndex < currentVideoList.size() - 1 ? 1.0f : 0.3f);
+        }
+
+        String thumbnailUrl = "https://img.youtube.com/vi/" + video.getKey() + "/hqdefault.jpg";
+        Glide.with(this)
+                .load(thumbnailUrl)
+                .centerCrop()
+                .into(ivVideoThumbnail);
+    }
+
+    private void playActiveVideo() {
+        if (currentVideoList == null || currentVideoList.isEmpty()) return;
+        TmdbVideoDto video = currentVideoList.get(currentVideoIndex);
+        if (video == null || video.getKey() == null) return;
+
+        isVideoPlaying = true;
+        ivVideoThumbnail.setVisibility(View.GONE);
+        if (viewThumbnailScrim != null) viewThumbnailScrim.setVisibility(View.GONE);
+        btnVideoPlay.setVisibility(View.GONE);
+        if (wvVideoPlayer != null) {
+            wvVideoPlayer.setVisibility(View.VISIBLE);
+            String embedUrl = "https://www.youtube-nocookie.com/embed/" + video.getKey() + "?autoplay=1&enablejsapi=1&rel=0&modestbranding=1&playsinline=1";
+            wvVideoPlayer.loadUrl(embedUrl);
+        }
+    }
+
+    private void resetVideoToThumbnail() {
+        isVideoPlaying = false;
+        if (wvVideoPlayer != null) {
+            wvVideoPlayer.stopLoading();
+            wvVideoPlayer.loadUrl("about:blank");
+            wvVideoPlayer.setVisibility(View.GONE);
+        }
+        ivVideoThumbnail.setVisibility(View.VISIBLE);
+        if (viewThumbnailScrim != null) viewThumbnailScrim.setVisibility(View.VISIBLE);
+        if (btnVideoPlay != null) btnVideoPlay.setVisibility(View.VISIBLE);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (wvVideoPlayer != null) {
+            wvVideoPlayer.onPause();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (wvVideoPlayer != null) {
+            wvVideoPlayer.onResume();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (wvVideoPlayer != null) {
+            wvVideoPlayer.destroy();
+        }
+        super.onDestroy();
     }
 }
