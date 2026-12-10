@@ -22,6 +22,9 @@ public class TmdbImageDto implements Serializable {
     @SerializedName("vote_count")
     private int voteCount;
 
+    @SerializedName("iso_639_1")
+    private String isoLanguage;
+
     public String getFilePath() {
         return filePath;
     }
@@ -44,5 +47,9 @@ public class TmdbImageDto implements Serializable {
 
     public int getVoteCount() {
         return voteCount;
+    }
+
+    public String getIsoLanguage() {
+        return isoLanguage;
     }
 }

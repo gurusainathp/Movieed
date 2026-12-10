@@ -17,6 +17,9 @@ public class TmdbImagesResponseDto implements Serializable {
     @SerializedName("logos")
     private List<TmdbImageDto> logos;
 
+    @SerializedName("profiles")
+    private List<TmdbImageDto> profiles;
+
     public int getId() {
         return id;
     }
@@ -31,5 +34,9 @@ public class TmdbImagesResponseDto implements Serializable {
 
     public List<TmdbImageDto> getLogos() {
         return logos;
+    }
+
+    public List<TmdbImageDto> getProfiles() {
+        return profiles;
     }
 }

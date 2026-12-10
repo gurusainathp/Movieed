@@ -53,6 +53,11 @@ public class PersonDetailsActivity extends AppCompatActivity {
     private boolean isBioExpanded = false;
     private List<TmdbPersonCastCreditDto> fullCreditsList = new ArrayList<>();
 
+    private RecyclerView rvImages;
+    private com.gurusainathp.movieed.ui.movie.MovieImageBentoAdapter imageAdapter;
+    private TextView tvPhotosHeader;
+    private List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto> currentImageList = new ArrayList<>();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -94,6 +99,25 @@ public class PersonDetailsActivity extends AppCompatActivity {
         });
         rvKnownFor.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         rvKnownFor.setAdapter(knownForAdapter);
+
+        tvPhotosHeader = findViewById(R.id.tv_photos_header);
+        rvImages = findViewById(R.id.rv_person_images);
+        androidx.recyclerview.widget.GridLayoutManager gridLayoutManager = new androidx.recyclerview.widget.GridLayoutManager(this, 3);
+        gridLayoutManager.setSpanSizeLookup(new androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                return position == 0 ? 3 : 1;
+            }
+        });
+        rvImages.setLayoutManager(gridLayoutManager);
+        imageAdapter = new com.gurusainathp.movieed.ui.movie.MovieImageBentoAdapter(position -> {
+            if (!currentImageList.isEmpty()) {
+                com.gurusainathp.movieed.ui.movie.FullscreenImageDialogFragment dialog =
+                        com.gurusainathp.movieed.ui.movie.FullscreenImageDialogFragment.newInstance(currentImageList, position);
+                dialog.show(getSupportFragmentManager(), "fullscreen_images");
+            }
+        });
+        rvImages.setAdapter(imageAdapter);
 
         new PersonFilmographyBinder(this, findViewById(R.id.scroll_person), viewModel, credit -> {
             if (credit != null) {
@@ -227,6 +251,22 @@ public class PersonDetailsActivity extends AppCompatActivity {
                     knownForAdapter.setMovies(knownForFallback);
                 }
 
+            }
+        });
+
+        viewModel.getImageList().observe(this, images -> {
+            if (images != null && !images.isEmpty()) {
+                currentImageList = images;
+                imageAdapter.setImages(images);
+                rvImages.setVisibility(View.VISIBLE);
+                if (tvPhotosHeader != null) {
+                    tvPhotosHeader.setVisibility(View.VISIBLE);
+                }
+            } else {
+                rvImages.setVisibility(View.GONE);
+                if (tvPhotosHeader != null) {
+                    tvPhotosHeader.setVisibility(View.GONE);
+                }
             }
         });
 

@@ -127,6 +127,12 @@ public interface TmdbApiService {
             @Query("api_key") String apiKey
     );
 
+    @GET("person/{person_id}/images")
+    Call<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> getPersonImages(
+            @Path("person_id") int personId,
+            @Query("api_key") String apiKey
+    );
+
     @GET("person/{person_id}")
     Call<TmdbPersonDto> getPersonDetails(
             @Path("person_id") int personId,
