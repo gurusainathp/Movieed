@@ -67,6 +67,7 @@ dependencies {
 
     implementation(libs.glide)
     annotationProcessor(libs.glide.compiler)
+    implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)

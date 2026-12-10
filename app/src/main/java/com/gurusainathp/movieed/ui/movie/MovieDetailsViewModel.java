@@ -243,10 +243,17 @@ public class MovieDetailsViewModel extends AndroidViewModel {
                             youtubeVideos.add(v);
                         }
                     }
-                    youtubeVideos.sort((v1, v2) -> {
-                        int score1 = getVideoTypePriority(v1);
-                        int score2 = getVideoTypePriority(v2);
-                        return Integer.compare(score1, score2);
+                    youtubeVideos.sort((a, b) -> {
+                        int byType = Integer.compare(getVideoTypePriority(a), getVideoTypePriority(b));
+                        if (byType != 0) return byType;
+
+                        boolean officialA = Boolean.TRUE.equals(a.getOfficial());
+                        boolean officialB = Boolean.TRUE.equals(b.getOfficial());
+                        if (officialA != officialB) return officialA ? -1 : 1;
+
+                        String dateA = a.getPublishedAt() != null ? a.getPublishedAt() : "";
+                        String dateB = b.getPublishedAt() != null ? b.getPublishedAt() : "";
+                        return dateB.compareTo(dateA); // ISO-8601 strings sort chronologically; newest first
                     });
                     videoList.setValue(youtubeVideos);
                 } else {

@@ -60,7 +60,7 @@
             android:id="@+id/v_active_border"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_unselected_filter"
+            android:background="@drawable/bg_video_thumb_active"
             android:visibility="gone" />
 
     </FrameLayout>

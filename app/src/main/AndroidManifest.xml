@@ -27,6 +27,7 @@
         <activity
             android:name=".ui.movie.MovieDetailsActivity"
             android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.Movieed" />
         <activity
             android:name=".ui.person.PersonDetailsActivity"
