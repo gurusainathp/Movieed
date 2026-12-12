@@ -33,16 +33,16 @@ public class RecommendationConfig {
 
     // ---- "Because you loved X" lane ----
     public float seedHitStrength = 0.60f;
-    public int seedsPerRound = 3;
+    public int seedsPerRound = 4;
 
     // ---- Lane mix of the feed (renormalised over lanes that have candidates) ----
     public final Map<Category, Float> laneQuota = new EnumMap<>(Category.class);
 
     // ---- Diversity ----
     public int recentWindow = 6;
-    public float sameReasonPenalty = 0.15f;
+    public float sameReasonPenalty = 0.35f;
     public float genreOverlapPenalty = 0.12f;
-    public float sessionReasonPenalty = 0.08f;   // per earlier serving of the same reason (max 4)
+    public float sessionReasonPenalty = 0.20f;   // per earlier serving of the same reason (max 4)
 
     // ---- Paging ----
     public int initialBatch = 24;

@@ -64,7 +64,9 @@ public class SeedSampler {
             float total = 0f;
             for (int i = 0; i < pool.size(); i++) {
                 Float w = profile.seedWeights.get(pool.get(i).getTmdbId());
-                weights[i] = w != null ? w : 0.5f;
+                float baseWeight = w != null ? w : 0.5f;
+                // Soften weight curve & add subtle jitter for balanced seed variety
+                weights[i] = (float) Math.pow(Math.max(0.1f, baseWeight), 0.6) + random.nextFloat() * 0.15f;
                 total += weights[i];
             }
             float r = random.nextFloat() * total;

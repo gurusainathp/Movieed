@@ -30,7 +30,7 @@ public class FeedPlanner {
      * When the same movie arrives from two lanes, the earlier (more specific) lane keeps it.
      */
     private static final Category[] LANE_PRIORITY = {
-            Category.PERSONAL, Category.GENRE, Category.LANGUAGE, Category.GEM,
+            Category.PERSONAL, Category.PEOPLE, Category.GENRE, Category.LANGUAGE, Category.GEM,
             Category.WILDCARD, Category.CLASSIC, Category.TRENDING, Category.DIRECTOR
     };
 
@@ -42,6 +42,7 @@ public class FeedPlanner {
     private final Map<Category, Integer> served = new EnumMap<>(Category.class);
     private final Set<Long> seenIds = new HashSet<>();   // id + media type, so a movie and a series can't clash
     private final Map<String, Integer> reasonCounts = new HashMap<>();   // reason -> times served
+    private final Map<String, Integer> sourceCounts = new HashMap<>();   // source (movie/person ID) -> times served
     private final LinkedList<RecommendedMovie> recent = new LinkedList<>();   // newest first
     private int totalServed = 0;
     private int seriesServed = 0;
@@ -70,6 +71,7 @@ public class FeedPlanner {
         served.clear();
         seenIds.clear();
         reasonCounts.clear();
+        sourceCounts.clear();
         seriesServed = 0;
         recent.clear();
         totalServed = 0;
@@ -131,6 +133,11 @@ public class FeedPlanner {
             if (servedReason != null) {
                 Integer m = reasonCounts.get(servedReason);
                 reasonCounts.put(servedReason, m != null ? m + 1 : 1);
+            }
+            String srcKey = sourceKey(pick);
+            if (srcKey != null) {
+                Integer sc = sourceCounts.get(srcKey);
+                sourceCounts.put(srcKey, sc != null ? sc + 1 : 1);
             }
 
             recent.addFirst(pick);
@@ -209,6 +216,7 @@ public class FeedPlanner {
     private float diversityPenalty(RecommendedMovie rm) {
         Set<Integer> genres = genreSet(rm.getMovie());
         String reason = rm.getPrimaryReason();
+        String srcKey = sourceKey(rm);
         float penalty = 0f;
         int idx = 0;
         for (RecommendedMovie prev : recent) {
@@ -216,18 +224,34 @@ public class FeedPlanner {
             if (reason != null && reason.equals(prev.getPrimaryReason())) {
                 penalty += config.sameReasonPenalty * recencyWeight;
             }
+            if (srcKey != null && srcKey.equals(sourceKey(prev))) {
+                penalty += config.sameReasonPenalty * recencyWeight;
+            }
             if (idx < 3) {
                 penalty += config.genreOverlapPenalty * jaccard(genres, genreSet(prev.getMovie())) * recencyWeight;
             }
             idx++;
         }
-        // Long memory: the more often a reason ("More from director X") was already served in this
-        // session, the more other reasons of the same lane are preferred.
+        // Long memory: after 2 suggestions based on the same seed or person in a session,
+        // penalize heavily so the feed flushes and picks something else.
         if (reason != null) {
             Integer served = reasonCounts.get(reason);
             if (served != null) penalty += config.sessionReasonPenalty * Math.min(served, 4);
         }
+        if (srcKey != null) {
+            Integer sc = sourceCounts.get(srcKey);
+            if (sc != null && sc >= 2) {
+                penalty += 1.5f;
+            }
+        }
         return penalty;
+    }
+
+    private static String sourceKey(RecommendedMovie rm) {
+        if (rm == null || rm.getSourceType() == null || rm.getSourceType() == RecommendedMovie.SourceType.NONE) {
+            return null;
+        }
+        return rm.getSourceType() + ":" + rm.getSourceId();
     }
 
     private static long mediaKey(TmdbMovieDto d) {

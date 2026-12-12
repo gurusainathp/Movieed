@@ -265,7 +265,8 @@ public class TasteProfile {
         for (Map.Entry<Integer, Float> e : genreAffinities.entrySet()) {
             float a = e.getValue();
             if (a > 0.15f && !avoidedGenreIds.contains(e.getKey())) {
-                weights.put(e.getKey(), a * a);
+                float weight = (float) Math.pow(Math.max(0.1f, a), 0.6) + random.nextFloat() * 0.1f;
+                weights.put(e.getKey(), weight);
             }
         }
         return weightedSample(weights, k);
@@ -427,7 +428,10 @@ public class TasteProfile {
 
         Map<Integer, Float> weights = new HashMap<>();
         for (int id : eligible) {
-            weights.put(id, personAffinity.get(id));
+            Float affObj = personAffinity.get(id);
+            float aff = affObj != null ? affObj : 0.5f;
+            float weight = (float) Math.pow(Math.max(0.1f, aff), 0.6) + random.nextFloat() * 0.1f;
+            weights.put(id, weight);
         }
         return weightedSample(weights, k);
     }
