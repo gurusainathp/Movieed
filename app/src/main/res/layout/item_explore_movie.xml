@@ -20,8 +20,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:alpha="0.75"
-        android:background="@color/movieed_background" />
+        android:background="@color/movieed_explore_backdrop_dim" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -121,7 +120,6 @@
                         android:clipToPadding="false"
                         android:orientation="horizontal"
                         android:visibility="gone"
-                        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                         tools:listitem="@layout/item_genre_badge" />
 
                     <androidx.recyclerview.widget.RecyclerView
@@ -132,7 +130,6 @@
                         android:clipToPadding="false"
                         android:orientation="horizontal"
                         android:visibility="gone"
-                        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
                         tools:listitem="@layout/item_provider" />
 
                 </LinearLayout>
@@ -359,27 +356,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="8dp"
-                android:ellipsize="end"
-                android:justificationMode="inter_word"
                 android:lineSpacingExtra="4dp"
-                android:maxLines="4"
                 android:textColor="@color/movieed_text_primary"
                 android:textSize="14sp"
                 tools:text="The story of American scientist J. Robert Oppenheimer and his role in the development of the atomic bomb." />
-
-            <TextView
-                android:id="@+id/tv_read_more"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="20dp"
-                android:layout_marginTop="4dp"
-                android:background="?attr/selectableItemBackground"
-                android:paddingVertical="8dp"
-                android:text="Read More"
-                android:textColor="@color/movieed_accent"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

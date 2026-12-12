@@ -33,6 +33,7 @@
     <color name="movieed_scrim_soft">#26F5F7F6</color>
     <color name="movieed_scrim_strong">#E6F5F7F6</color>
     <color name="movieed_search_scrim">#CCF5F7F6</color>
+    <color name="movieed_explore_backdrop_dim">#BFF5F7F6</color>
 
     <!-- Catchy status pill colors (Light Mode) -->
     <color name="movieed_status_completed">#2E7D32</color>

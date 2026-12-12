@@ -49,7 +49,7 @@ public class ExploreFragment extends Fragment implements ExploreAdapter.OnExplor
         progressBar = view.findViewById(R.id.progress_explore);
         tvEmpty = view.findViewById(R.id.tv_explore_empty);
 
-        viewPager.setOffscreenPageLimit(2);
+        viewPager.setOffscreenPageLimit(1);
 
         adapter = new ExploreAdapter(this);
         viewPager.setAdapter(adapter);

@@ -1,6 +1,6 @@
 package com.gurusainathp.movieed.domain.recommendation;
 
-import android.util.Log;
+
 
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.domain.model.RecommendedMovie;
@@ -156,17 +156,7 @@ public class FeedPlanner {
                 }
             }
 
-            try {
-                Log.d("ExploreFeed", String.format(Locale.US,
-                    "[%d] Served: '%s' | Lane: %s | Reason: '%s' | SourceKey: %s (count: %d)",
-                    totalServed,
-                    pick.getMovie() != null ? pick.getMovie().getTitle() : "Unknown",
-                    pick.getCategory(),
-                    pick.getPrimaryReason(),
-                    srcKey != null ? srcKey : "NONE",
-                    srcServedCount
-                ));
-            } catch (Throwable ignored) {}
+
 
             recent.addFirst(pick);
             while (recent.size() > config.recentWindow) recent.removeLast();

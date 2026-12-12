@@ -1,6 +1,8 @@
 package com.gurusainathp.movieed.ui.explore;
 
 import android.app.Application;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
@@ -34,6 +36,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -58,6 +61,7 @@ public class ExploreViewModel extends AndroidViewModel {
     private final SeedSampler seedSampler;
     private final CandidateFetcher fetcher;
     private final ExecutorService enrichmentExecutor = Executors.newFixedThreadPool(3);
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private final MutableLiveData<List<RecommendedMovie>> exploreFeed = new MutableLiveData<>(new ArrayList<>());
     private final MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
@@ -66,7 +70,9 @@ public class ExploreViewModel extends AndroidViewModel {
 
     private final List<RecommendedMovie> feed = new ArrayList<>();
     private final Set<Integer> usedSeedIds = new HashSet<>();
-    private TasteProfile profile = new TasteProfile(random);
+    private volatile TasteProfile profile = new TasteProfile(random);
+    private volatile boolean profileDirty = false;
+    private volatile boolean profileRebuildInFlight = false;
 
     private long requestId = 0;          // bumped on every full reload; stale callbacks are ignored
     private int round = 0;
@@ -110,12 +116,31 @@ public class ExploreViewModel extends AndroidViewModel {
                 map.put(log.getMovieId(), log);
             }
         }
+        Map<Long, MovieLogEntity> current = logsMapLiveData.getValue();
+        if (areLogMapsEquivalent(current, map)) {
+            return;
+        }
+        profileDirty = true;
         logsMapLiveData.setValue(map);
+    }
+
+    private static boolean areLogMapsEquivalent(Map<Long, MovieLogEntity> a, Map<Long, MovieLogEntity> b) {
+        if (a == b) return true;
+        if (a == null || b == null || a.size() != b.size()) return false;
+        for (Map.Entry<Long, MovieLogEntity> entry : a.entrySet()) {
+            MovieLogEntity other = b.get(entry.getKey());
+            MovieLogEntity self = entry.getValue();
+            if (other == null) return false;
+            if (self.isWatchlist() != other.isWatchlist()) return false;
+            if (!Objects.equals(self.getReaction(), other.getReaction())) return false;
+        }
+        return true;
     }
 
     @Override
     protected void onCleared() {
         super.onCleared();
+        mainHandler.removeCallbacksAndMessages(null);
         fetcher.cancelAll();
         enrichmentExecutor.shutdownNow();
         creditsRepository.getAllCredits().removeObserver(creditsObserver);
@@ -142,6 +167,7 @@ public class ExploreViewModel extends AndroidViewModel {
         planner.reset();
         feed.clear();
         usedSeedIds.clear();
+        profileDirty = false;
         profile = TasteProfile.build(userLogs, latestCredits, random);
 
         isLoading.setValue(true);
@@ -153,16 +179,26 @@ public class ExploreViewModel extends AndroidViewModel {
      * Called when the user nears the end of the feed.
      */
     public void loadNextPage(List<MovieLogWithDetails> userLogs) {
-        if (userLogs != null) {
-            // Rebuild so reactions given inside Explore steer what comes next.
-            profile = TasteProfile.build(userLogs, latestCredits, random);
+        if (userLogs != null && profileDirty && !profileRebuildInFlight) {
+            // Rebuild off the main thread so swiping stays smooth while reactions steer future pages.
+            profileDirty = false;
+            profileRebuildInFlight = true;
+            final List<MovieLogWithDetails> logsSnapshot = new ArrayList<>(userLogs);
+            final List<MovieCreditEntity> creditsSnapshot =
+                    latestCredits != null ? new ArrayList<>(latestCredits) : null;
+            enrichmentExecutor.execute(() -> {
+                try {
+                    profile = TasteProfile.build(logsSnapshot, creditsSnapshot, random);
+                } finally {
+                    profileRebuildInFlight = false;
+                }
+            });
         }
 
         int added = appendBatch(config.pageBatch);
         starving = added == 0;
 
         if (planner.remaining() < config.refillThreshold && !roundInFlight) {
-            startRound(false);
             startRound(false);
         }
     }
@@ -210,6 +246,7 @@ public class ExploreViewModel extends AndroidViewModel {
         if (batch == null || batch.isEmpty()) return;
 
         final List<RecommendedMovie> itemsToEnrich = new ArrayList<>(batch);
+        final long id = requestId;
 
         enrichmentExecutor.execute(() -> {
             boolean updatedAny = false;
@@ -300,7 +337,11 @@ public class ExploreViewModel extends AndroidViewModel {
             }
 
             if (updatedAny) {
-                exploreFeed.postValue(new ArrayList<>(feed));
+                mainHandler.post(() -> {
+                    if (id == requestId) {
+                        exploreFeed.setValue(new ArrayList<>(feed));
+                    }
+                });
             }
         });
     }

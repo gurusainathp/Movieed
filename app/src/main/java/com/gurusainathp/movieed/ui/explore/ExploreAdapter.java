@@ -1,5 +1,7 @@
 package com.gurusainathp.movieed.ui.explore;
 
+import android.content.Context;
+import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,6 +14,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DecodeFormat;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.imageview.ShapeableImageView;
 import com.gurusainathp.movieed.R;
@@ -25,12 +28,18 @@ import com.gurusainathp.movieed.ui.movie.GenreBadgeAdapter;
 import com.gurusainathp.movieed.ui.movie.ProviderAdapter;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
 public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreViewHolder> {
+
+    private static final Object PAYLOAD_LOGS = new Object();
+    private static final Object PAYLOAD_ENRICHMENT = new Object();
+    private static final String TMDB_IMAGE_W500 = "https://image.tmdb.org/t/p/w500";
+    private static final String TMDB_IMAGE_W780 = "https://image.tmdb.org/t/p/w780";
 
     public interface OnExploreActionListener {
         void onMovieClick(TmdbMovieDto movie);
@@ -42,47 +51,217 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
         void onRateClick(TmdbMovieDto movie, MovieLogEntity currentLog);
     }
 
+    private static final class ItemSnapshot {
+        final long stableId;
+        final int movieId;
+        final boolean isTv;
+        final int runtime;
+        final int episodes;
+        final String status;
+        final int providersSignature;
+
+        ItemSnapshot(RecommendedMovie item) {
+            TmdbMovieDto movie = item != null ? item.getMovie() : null;
+            if (movie == null) {
+                this.stableId = RecyclerView.NO_ID;
+                this.movieId = -1;
+                this.isTv = false;
+                this.runtime = 0;
+                this.episodes = 0;
+                this.status = null;
+                this.providersSignature = 0;
+            } else {
+                this.isTv = "tv".equalsIgnoreCase(movie.getMediaType());
+                this.movieId = movie.getId();
+                this.stableId = movie.getId() * 2L + (isTv ? 1L : 0L);
+                this.runtime = movie.getRuntime();
+                this.episodes = movie.getNumberOfEpisodes();
+                this.status = movie.getStatus();
+                this.providersSignature = computeProvidersSignature(movie.getWatchProviders());
+            }
+        }
+
+        boolean hasSameEnrichment(ItemSnapshot other) {
+            return this.isTv == other.isTv
+                    && this.runtime == other.runtime
+                    && this.episodes == other.episodes
+                    && this.providersSignature == other.providersSignature
+                    && Objects.equals(this.status, other.status);
+        }
+    }
+
+    private static final class LogState {
+        final boolean isWatchlist;
+        final String reaction;
+
+        LogState(MovieLogEntity entity) {
+            this.isWatchlist = entity != null && entity.isWatchlist();
+            this.reaction = entity != null ? entity.getReaction() : null;
+        }
+
+        boolean sameAs(LogState other) {
+            if (other == null) {
+                return !isWatchlist && (reaction == null || reaction.isEmpty());
+            }
+            return isWatchlist == other.isWatchlist && Objects.equals(reaction, other.reaction);
+        }
+    }
+
     private final List<RecommendedMovie> items = new ArrayList<>();
+    private final List<ItemSnapshot> snapshots = new ArrayList<>();
     private final OnExploreActionListener actionListener;
     private final RecyclerView.RecycledViewPool providerViewPool = new RecyclerView.RecycledViewPool();
     private final RecyclerView.RecycledViewPool genreViewPool = new RecyclerView.RecycledViewPool();
     private Map<Long, MovieLogEntity> logsMap;
+    private final Map<Long, LogState> logStates = new HashMap<>();
+
+    // Cached theme colors & ColorStateLists to avoid allocating on every bind
+    private boolean colorsInitialized = false;
+    private ColorStateList tintPrimaryDark;
+    private ColorStateList tintSurface;
+    private ColorStateList tintAccent;
+    private ColorStateList tintPrimary;
+    private int colorTextPrimary;
+    private int colorBackground;
+    private int colorStatusCompleted;
+    private int colorStatusCancelled;
+    private int colorStatusAiring;
+    private int colorStatusProduction;
+    private int colorTextSecondary;
 
     public ExploreAdapter(OnExploreActionListener actionListener) {
         this.actionListener = actionListener;
+        genreViewPool.setMaxRecycledViews(0, 24);
+        providerViewPool.setMaxRecycledViews(0, 20);
+        setHasStableIds(true);
+    }
+
+    private void ensureColors(Context context) {
+        if (colorsInitialized) return;
+        colorTextPrimary = ContextCompat.getColor(context, R.color.movieed_text_primary);
+        colorBackground = ContextCompat.getColor(context, R.color.movieed_background);
+        tintPrimaryDark = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.movieed_primary_dark));
+        tintSurface = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.movieed_surface));
+        tintAccent = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.movieed_accent));
+        tintPrimary = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.movieed_primary));
+        colorStatusCompleted = ContextCompat.getColor(context, R.color.movieed_status_completed);
+        colorStatusCancelled = ContextCompat.getColor(context, R.color.movieed_status_cancelled);
+        colorStatusAiring = ContextCompat.getColor(context, R.color.movieed_status_airing);
+        colorStatusProduction = ContextCompat.getColor(context, R.color.movieed_status_production);
+        colorTextSecondary = ContextCompat.getColor(context, R.color.movieed_text_secondary);
+        colorsInitialized = true;
+    }
+
+    private static int computeProvidersSignature(List<WatchProviderItem> providers) {
+        if (providers == null || providers.isEmpty()) return 0;
+        int hash = 1;
+        for (WatchProviderItem item : providers) {
+            if (item == null || item.getProvider() == null) continue;
+            hash = 31 * hash + item.getProvider().getProviderId();
+            hash = 31 * hash + (item.isFlatrate() ? 1 : 0);
+            hash = 31 * hash + (item.isRent() ? 2 : 0);
+            hash = 31 * hash + (item.isBuy() ? 4 : 0);
+        }
+        return hash;
     }
 
     public void setItems(List<RecommendedMovie> newItems) {
         if (newItems == null || newItems.isEmpty()) {
             int oldSize = items.size();
             items.clear();
+            snapshots.clear();
             if (oldSize > 0) notifyItemRangeRemoved(0, oldSize);
             return;
+        }
+
+        List<ItemSnapshot> newSnapshots = new ArrayList<>(newItems.size());
+        for (RecommendedMovie item : newItems) {
+            newSnapshots.add(new ItemSnapshot(item));
         }
 
         int oldSize = items.size();
         int newSize = newItems.size();
 
-        items.clear();
-        items.addAll(newItems);
-
         if (oldSize == 0) {
+            items.addAll(newItems);
+            snapshots.addAll(newSnapshots);
             notifyItemRangeInserted(0, newSize);
-        } else if (newSize > oldSize && items.get(0) == newItems.get(0)) {
-            notifyItemRangeInserted(oldSize, newSize - oldSize);
+            return;
+        }
+
+        // Check if existing prefix matches (covers both pagination appends and in-place enrichment)
+        int commonSize = Math.min(oldSize, newSize);
+        boolean samePrefix = true;
+        for (int i = 0; i < commonSize; i++) {
+            ItemSnapshot oldSnap = snapshots.get(i);
+            ItemSnapshot newSnap = newSnapshots.get(i);
+            if (oldSnap.stableId != newSnap.stableId || oldSnap.movieId != newSnap.movieId) {
+                samePrefix = false;
+                break;
+            }
+        }
+
+        if (samePrefix) {
+            List<ItemSnapshot> previousSnapshots = new ArrayList<>(snapshots);
+            items.clear();
+            items.addAll(newItems);
+            snapshots.clear();
+            snapshots.addAll(newSnapshots);
+
+            for (int i = 0; i < commonSize; i++) {
+                if (!previousSnapshots.get(i).hasSameEnrichment(newSnapshots.get(i))) {
+                    notifyItemChanged(i, PAYLOAD_ENRICHMENT);
+                }
+            }
+
+            if (newSize > oldSize) {
+                notifyItemRangeInserted(oldSize, newSize - oldSize);
+            } else if (newSize < oldSize) {
+                notifyItemRangeRemoved(newSize, oldSize - newSize);
+            }
         } else {
+            items.clear();
+            items.addAll(newItems);
+            snapshots.clear();
+            snapshots.addAll(newSnapshots);
             notifyDataSetChanged();
         }
     }
 
     public void setLogsMap(Map<Long, MovieLogEntity> map) {
+        Map<Long, LogState> previousStates = new HashMap<>(logStates);
+        logStates.clear();
+        if (map != null) {
+            for (Map.Entry<Long, MovieLogEntity> entry : map.entrySet()) {
+                logStates.put(entry.getKey(), new LogState(entry.getValue()));
+            }
+        }
         this.logsMap = map;
-        notifyDataSetChanged();
+
+        for (int i = 0; i < items.size(); i++) {
+            RecommendedMovie item = items.get(i);
+            if (item == null || item.getMovie() == null) continue;
+            long movieId = item.getMovie().getId();
+            LogState oldState = previousStates.get(movieId);
+            LogState newState = logStates.get(movieId);
+            boolean unchanged = (oldState == null && newState == null)
+                    || (oldState != null && oldState.sameAs(newState))
+                    || (newState != null && newState.sameAs(oldState));
+            if (!unchanged) {
+                notifyItemChanged(i, PAYLOAD_LOGS);
+            }
+        }
+    }
+
+    @Override
+    public long getItemId(int position) {
+        return snapshots.get(position).stableId;
     }
 
     @NonNull
     @Override
     public ExploreViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        ensureColors(parent.getContext());
         View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_explore_movie, parent, false);
         return new ExploreViewHolder(view);
     }
@@ -90,6 +269,36 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
     @Override
     public void onBindViewHolder(@NonNull ExploreViewHolder holder, int position) {
         holder.bind(items.get(position));
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull ExploreViewHolder holder, int position, @NonNull List<Object> payloads) {
+        if (payloads.isEmpty()) {
+            holder.bind(items.get(position));
+            return;
+        }
+        RecommendedMovie item = items.get(position);
+        boolean updateLogs = false;
+        boolean updateEnrichment = false;
+        for (Object payload : payloads) {
+            if (payload == PAYLOAD_LOGS) {
+                updateLogs = true;
+            } else if (payload == PAYLOAD_ENRICHMENT) {
+                updateEnrichment = true;
+            }
+        }
+        if (updateEnrichment) {
+            holder.bindEnrichment(item);
+        }
+        if (updateLogs) {
+            holder.bindLogs(item);
+        }
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ExploreViewHolder holder) {
+        super.onViewRecycled(holder);
+        holder.recycle();
     }
 
     @Override
@@ -116,9 +325,15 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
         private final TextView tvStatRating;
         private final TextView tvStatVotes;
         private final TextView tvOverview;
-        private final TextView tvReadMore;
         private final MaterialButton btnWatchlist;
         private final MaterialButton btnRate;
+
+        private String currentPosterUrl;
+        private String currentBackdropUrl;
+        private List<String> boundGenres;
+        private int boundProvidersSignature = Integer.MIN_VALUE;
+        private Boolean boundInWatchlist;
+        private String boundReaction = "\0";
 
         ExploreViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -139,7 +354,6 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
             tvStatVotes = itemView.findViewById(R.id.tv_stat_votes);
 
             tvOverview = itemView.findViewById(R.id.tv_details_overview);
-            tvReadMore = itemView.findViewById(R.id.tv_read_more);
 
             btnWatchlist = itemView.findViewById(R.id.btn_action_watchlist);
             btnRate = itemView.findViewById(R.id.btn_action_rate);
@@ -149,6 +363,8 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 cgGenres.setLayoutManager(new LinearLayoutManager(itemView.getContext(), LinearLayoutManager.HORIZONTAL, false));
                 cgGenres.setAdapter(genreAdapter);
                 cgGenres.setRecycledViewPool(genreViewPool);
+                cgGenres.setItemAnimator(null);
+                cgGenres.setNestedScrollingEnabled(false);
             } else {
                 genreAdapter = null;
             }
@@ -159,24 +375,37 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 rvProviders.setLayoutManager(new LinearLayoutManager(itemView.getContext(), LinearLayoutManager.HORIZONTAL, false));
                 rvProviders.setAdapter(providerAdapter);
                 rvProviders.setRecycledViewPool(providerViewPool);
+                rvProviders.setItemAnimator(null);
+                rvProviders.setNestedScrollingEnabled(false);
             } else {
                 providerAdapter = null;
             }
         }
 
+        void recycle() {
+            if (ivPoster != null) {
+                Glide.with(ivPoster).clear(ivPoster);
+            }
+            if (ivBackdrop != null) {
+                Glide.with(ivBackdrop).clear(ivBackdrop);
+            }
+            currentPosterUrl = null;
+            currentBackdropUrl = null;
+            boundGenres = null;
+            boundProvidersSignature = Integer.MIN_VALUE;
+            boundInWatchlist = null;
+            boundReaction = "\0";
+        }
+
         void bind(RecommendedMovie item) {
             if (item == null || item.getMovie() == null) return;
             TmdbMovieDto movie = item.getMovie();
-
             boolean isTv = "tv".equalsIgnoreCase(movie.getMediaType());
 
             // Type Badge
             if (tvTypeBadge != null) {
                 tvTypeBadge.setText(isTv ? "Series" : "Movie");
             }
-
-            // Status Badge
-            updateStatusBadge(movie.getStatus(), isTv);
 
             // Title
             if (tvTitle != null) {
@@ -212,34 +441,34 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 }
 
                 if (!genreNames.isEmpty()) {
-                    genreAdapter.setGenres(genreNames);
+                    if (!genreNames.equals(boundGenres)) {
+                        boundGenres = genreNames;
+                        genreAdapter.setGenres(genreNames);
+                    }
                     cgGenres.setVisibility(View.VISIBLE);
                 } else {
+                    boundGenres = genreNames;
                     cgGenres.setVisibility(View.GONE);
                 }
             }
 
-            // Providers
-            if (rvProviders != null && providerAdapter != null) {
-                List<WatchProviderItem> providers = movie.getWatchProviders();
-                if (providers != null && !providers.isEmpty()) {
-                    providerAdapter.setProviders(providers);
-                    rvProviders.setVisibility(View.VISIBLE);
-                } else {
-                    rvProviders.setVisibility(View.GONE);
-                }
-            }
-
-            // Reason Image / Poster (Shows actor/director photo for People lane, seed poster for Personal lane, or movie poster)
+            // Reason Image / Poster
             if (ivPoster != null) {
                 String imagePath = item.getReasonPosterPath();
                 if (imagePath == null) {
                     imagePath = movie.getPosterPath();
                 }
-                if (imagePath != null) {
-                    Glide.with(itemView.getContext())
-                            .load("https://image.tmdb.org/t/p/w500" + imagePath)
-                            .into(ivPoster);
+                String posterUrl = imagePath != null ? (TMDB_IMAGE_W500 + imagePath) : null;
+                if (!Objects.equals(currentPosterUrl, posterUrl)) {
+                    currentPosterUrl = posterUrl;
+                    if (posterUrl != null) {
+                        Glide.with(ivPoster)
+                                .load(posterUrl)
+                                .into(ivPoster);
+                    } else {
+                        Glide.with(ivPoster).clear(ivPoster);
+                        ivPoster.setImageDrawable(null);
+                    }
                 }
             }
 
@@ -254,7 +483,88 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 }
             }
 
-            // Stats Bar
+            double voteAvg = movie.getVoteAverage();
+            if (tvStatRating != null) {
+                tvStatRating.setText(voteAvg > 0 ? ("★ " + String.format(Locale.US, "%.1f", voteAvg)) : "—");
+            }
+
+            if (tvStatVotes != null) {
+                tvStatVotes.setText(formatVoteCount(movie.getVoteCount()));
+            }
+
+            // Overview (Full description shown on explore page)
+            if (tvOverview != null) {
+                String overview = movie.getOverview();
+                if (overview != null && !overview.trim().isEmpty()) {
+                    tvOverview.setText(overview);
+                } else {
+                    tvOverview.setText("No overview available.");
+                }
+            }
+
+            // Backdrop (RGB_565 halves bitmap memory behind the opaque 75% dim scrim)
+            if (ivBackdrop != null) {
+                String backdropPath = movie.getBackdropPath() != null ? movie.getBackdropPath() : movie.getPosterPath();
+                String backdropUrl = backdropPath != null ? (TMDB_IMAGE_W780 + backdropPath) : null;
+                if (!Objects.equals(currentBackdropUrl, backdropUrl)) {
+                    currentBackdropUrl = backdropUrl;
+                    if (backdropUrl != null) {
+                        Glide.with(ivBackdrop)
+                                .load(backdropUrl)
+                                .format(DecodeFormat.PREFER_RGB_565)
+                                .into(ivBackdrop);
+                    } else {
+                        Glide.with(ivBackdrop).clear(ivBackdrop);
+                        ivBackdrop.setImageDrawable(null);
+                    }
+                }
+            }
+
+            bindEnrichment(item);
+            bindLogs(item);
+
+            if (layoutHeaderDetails != null) {
+                layoutHeaderDetails.setOnClickListener(v -> {
+                    if (actionListener != null) {
+                        actionListener.onMovieClick(movie);
+                    }
+                });
+            }
+
+            if (cardReason != null) {
+                cardReason.setOnClickListener(v -> {
+                    if (actionListener != null) {
+                        actionListener.onReasonClick(item);
+                    }
+                });
+            }
+        }
+
+        void bindEnrichment(RecommendedMovie item) {
+            if (item == null || item.getMovie() == null) return;
+            TmdbMovieDto movie = item.getMovie();
+            boolean isTv = "tv".equalsIgnoreCase(movie.getMediaType());
+
+            // Status Badge
+            updateStatusBadge(movie.getStatus(), isTv);
+
+            // Providers
+            if (rvProviders != null && providerAdapter != null) {
+                List<WatchProviderItem> providers = movie.getWatchProviders();
+                int sig = computeProvidersSignature(providers);
+                if (providers != null && !providers.isEmpty()) {
+                    if (sig != boundProvidersSignature) {
+                        boundProvidersSignature = sig;
+                        providerAdapter.setProviders(providers);
+                    }
+                    rvProviders.setVisibility(View.VISIBLE);
+                } else {
+                    boundProvidersSignature = 0;
+                    rvProviders.setVisibility(View.GONE);
+                }
+            }
+
+            // Runtime / Episodes stat
             if (tvStatRuntime != null) {
                 if (isTv) {
                     int episodes = movie.getNumberOfEpisodes();
@@ -285,122 +595,41 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                     }
                 }
             }
+        }
 
-            double voteAvg = movie.getVoteAverage();
-            if (tvStatRating != null) {
-                tvStatRating.setText(voteAvg > 0 ? ("★ " + String.format(Locale.US, "%.1f", voteAvg)) : "—");
-            }
-
-            if (tvStatVotes != null) {
-                tvStatVotes.setText(formatVoteCount(movie.getVoteCount()));
-            }
-
-            // Overview & Read More (Redirects to Details)
-            if (tvOverview != null) {
-                String overview = movie.getOverview();
-                if (overview != null && !overview.trim().isEmpty()) {
-                    tvOverview.setText(overview);
-                    tvOverview.setMaxLines(4);
-                    if (tvReadMore != null) {
-                        tvReadMore.setText("Read More");
-                        tvReadMore.setOnClickListener(v -> {
-                            if (actionListener != null) {
-                                actionListener.onMovieClick(movie);
-                            }
-                        });
-
-                        if (overview.length() < 120) {
-                            if (tvReadMore.getVisibility() != View.GONE) {
-                                tvReadMore.setVisibility(View.GONE);
-                            }
-                        } else {
-                            tvOverview.post(() -> {
-                                android.text.Layout layout = tvOverview.getLayout();
-                                if (layout != null) {
-                                    int lineCount = layout.getLineCount();
-                                    boolean isTruncated = lineCount > 0 && layout.getEllipsisCount(lineCount - 1) > 0;
-                                    int targetVis = isTruncated ? View.VISIBLE : View.GONE;
-                                    if (tvReadMore.getVisibility() != targetVis) {
-                                        tvReadMore.setVisibility(targetVis);
-                                    }
-                                }
-                            });
-                        }
-                    }
-                } else {
-                    tvOverview.setText("No overview available.");
-                    if (tvReadMore != null && tvReadMore.getVisibility() != View.GONE) {
-                        tvReadMore.setVisibility(View.GONE);
-                    }
-                }
-            }
-
-            // Backdrop
-            if (ivBackdrop != null) {
-                if (movie.getBackdropPath() != null) {
-                    Glide.with(itemView.getContext())
-                            .load("https://image.tmdb.org/t/p/w780" + movie.getBackdropPath())
-                            .into(ivBackdrop);
-                } else if (movie.getPosterPath() != null) {
-                    Glide.with(itemView.getContext())
-                            .load("https://image.tmdb.org/t/p/w780" + movie.getPosterPath())
-                            .into(ivBackdrop);
-                }
-            }
-
-            // Watchlist & Rate buttons
+        void bindLogs(RecommendedMovie item) {
+            if (item == null || item.getMovie() == null) return;
+            TmdbMovieDto movie = item.getMovie();
             MovieLogEntity currentLog = logsMap != null ? logsMap.get((long) movie.getId()) : null;
 
-            if (currentLog != null) {
-                if (currentLog.isWatchlist()) {
+            boolean inWatchlist = currentLog != null && currentLog.isWatchlist();
+            if (boundInWatchlist == null || boundInWatchlist != inWatchlist) {
+                boundInWatchlist = inWatchlist;
+                if (inWatchlist) {
                     btnWatchlist.setText("✓ In Watchlist");
-                    btnWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                            ContextCompat.getColor(itemView.getContext(), R.color.movieed_primary_dark)));
-                    btnWatchlist.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_text_primary));
+                    btnWatchlist.setBackgroundTintList(tintPrimaryDark);
+                    btnWatchlist.setTextColor(colorTextPrimary);
                 } else {
                     btnWatchlist.setText("+ Watchlist");
-                    btnWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                            ContextCompat.getColor(itemView.getContext(), R.color.movieed_surface)));
-                    btnWatchlist.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_text_primary));
+                    btnWatchlist.setBackgroundTintList(tintSurface);
+                    btnWatchlist.setTextColor(colorTextPrimary);
                 }
+            }
 
-                if (currentLog.getReaction() != null && !currentLog.getReaction().isEmpty()) {
-                    btnRate.setText("Rated " + MovieLogEntity.getEmojiForReaction(currentLog.getReaction()));
-                    btnRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                            ContextCompat.getColor(itemView.getContext(), R.color.movieed_accent)));
-                    btnRate.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_background));
+            String rawReaction = (currentLog != null && currentLog.getReaction() != null && !currentLog.getReaction().isEmpty())
+                    ? currentLog.getReaction()
+                    : null;
+            if (!Objects.equals(boundReaction, rawReaction)) {
+                boundReaction = rawReaction;
+                if (rawReaction != null) {
+                    btnRate.setText("Rated " + MovieLogEntity.getEmojiForReaction(rawReaction));
+                    btnRate.setBackgroundTintList(tintAccent);
+                    btnRate.setTextColor(colorBackground);
                 } else {
                     btnRate.setText("Rate");
-                    btnRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                            ContextCompat.getColor(itemView.getContext(), R.color.movieed_primary)));
-                    btnRate.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_background));
+                    btnRate.setBackgroundTintList(tintPrimary);
+                    btnRate.setTextColor(colorBackground);
                 }
-            } else {
-                btnWatchlist.setText("+ Watchlist");
-                btnWatchlist.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                        ContextCompat.getColor(itemView.getContext(), R.color.movieed_surface)));
-                btnWatchlist.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_text_primary));
-
-                btnRate.setText("Rate");
-                btnRate.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                        ContextCompat.getColor(itemView.getContext(), R.color.movieed_primary)));
-                btnRate.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.movieed_background));
-            }
-
-            if (layoutHeaderDetails != null) {
-                layoutHeaderDetails.setOnClickListener(v -> {
-                    if (actionListener != null) {
-                        actionListener.onMovieClick(movie);
-                    }
-                });
-            }
-
-            if (cardReason != null) {
-                cardReason.setOnClickListener(v -> {
-                    if (actionListener != null) {
-                        actionListener.onReasonClick(item);
-                    }
-                });
             }
 
             btnWatchlist.setOnClickListener(v -> {
@@ -424,25 +653,25 @@ public class ExploreAdapter extends RecyclerView.Adapter<ExploreAdapter.ExploreV
                 return;
             }
 
-            String status = rawStatus.trim().toLowerCase();
+            String status = rawStatus.trim().toLowerCase(Locale.US);
             String label;
             int textColor;
 
             if (status.contains("ended")) {
                 label = "COMPLETED";
-                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_status_completed);
+                textColor = colorStatusCompleted;
             } else if (status.contains("cancel")) {
                 label = "CANCELLED";
-                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_status_cancelled);
+                textColor = colorStatusCancelled;
             } else if (status.contains("returning") || status.contains("airing") || status.contains("ongoing")) {
                 label = "AIRING";
-                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_status_airing);
+                textColor = colorStatusAiring;
             } else if (status.contains("production") || status.contains("pilot") || status.contains("plan")) {
                 label = "IN PRODUCTION";
-                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_status_production);
+                textColor = colorStatusProduction;
             } else {
-                label = rawStatus.toUpperCase();
-                textColor = ContextCompat.getColor(itemView.getContext(), R.color.movieed_text_secondary);
+                label = rawStatus.toUpperCase(Locale.US);
+                textColor = colorTextSecondary;
             }
 
             tvStatusBadge.setText(label);

@@ -249,28 +249,25 @@ public class MovieDetailsActivity extends AppCompatActivity {
                     tvOverview.setMaxLines(4);
                     isOverviewExpanded = false;
                     if (tvReadMore != null) {
+                        tvReadMore.setVisibility(View.GONE);
                         tvReadMore.setText("Read More");
-                        if (dto.getOverview().length() < 120) {
-                            if (tvReadMore.getVisibility() != View.GONE) {
-                                tvReadMore.setVisibility(View.GONE);
-                            }
-                        } else {
-                            tvOverview.post(() -> {
+                        tvOverview.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                            @Override
+                            public boolean onPreDraw() {
+                                tvOverview.getViewTreeObserver().removeOnPreDrawListener(this);
                                 android.text.Layout layout = tvOverview.getLayout();
                                 if (layout != null) {
                                     int lineCount = layout.getLineCount();
-                                    boolean isTruncated = lineCount > 0 && layout.getEllipsisCount(lineCount - 1) > 0;
-                                    int targetVis = isTruncated ? View.VISIBLE : View.GONE;
-                                    if (tvReadMore.getVisibility() != targetVis) {
-                                        tvReadMore.setVisibility(targetVis);
-                                    }
+                                    boolean isTruncated = lineCount > 4 || (lineCount > 0 && layout.getEllipsisCount(lineCount - 1) > 0);
+                                    tvReadMore.setVisibility(isTruncated ? View.VISIBLE : View.GONE);
                                 }
-                            });
-                        }
+                                return true;
+                            }
+                        });
                     }
                 } else {
                     tvOverview.setText("No overview available.");
-                    if (tvReadMore != null && tvReadMore.getVisibility() != View.GONE) {
+                    if (tvReadMore != null) {
                         tvReadMore.setVisibility(View.GONE);
                     }
                 }
