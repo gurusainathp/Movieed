@@ -203,9 +203,15 @@ public class CandidateFetcher {
      */
     private Map<Integer, Integer> pickPeople(TasteProfile profile) {
         Map<Integer, Integer> picked = new LinkedHashMap<>();
-        pickFromGroup(picked, profile.directorIds, ROLE_DIRECTOR, 0.15f, 1, profile);
-        pickFromGroup(picked, profile.actorIds, ROLE_CAST, 0.30f, 2, profile);
-        pickFromGroup(picked, profile.actressIds, ROLE_CAST, 0.30f, 2, profile);
+        if (random.nextFloat() < 0.5f) {
+            pickFromGroup(picked, profile.directorIds, ROLE_DIRECTOR, 0.15f, 1, profile);
+        }
+        if (random.nextFloat() < 0.6f) {
+            pickFromGroup(picked, profile.actorIds, ROLE_CAST, 0.30f, 2, profile);
+        }
+        if (random.nextFloat() < 0.6f) {
+            pickFromGroup(picked, profile.actressIds, ROLE_CAST, 0.30f, 2, profile);
+        }
         if (random.nextFloat() < 0.25f) {
             pickFromGroup(picked, profile.composerIds, ROLE_COMPOSER, 0.30f, 2, profile);
         }
@@ -216,9 +222,11 @@ public class CandidateFetcher {
                                float minAffinity, int minMovies, TasteProfile profile) {
         List<Integer> chosen = profile.samplePeople(group, 1, minAffinity, minMovies, usedPeople);
         if (chosen.isEmpty()) {
-            // Everyone eligible in this group was already shown: start the group over.
             usedPeople.removeAll(group);
             chosen = profile.samplePeople(group, 1, minAffinity, minMovies, usedPeople);
+            if (chosen.isEmpty()) {
+                chosen = profile.samplePeople(group, 1, minAffinity, minMovies, null);
+            }
         }
         for (int id : chosen) {
             if (!out.containsKey(id)) {

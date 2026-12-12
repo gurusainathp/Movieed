@@ -3,6 +3,7 @@ package com.gurusainathp.movieed.domain.recommendation;
 import com.gurusainathp.movieed.data.local.entity.MovieEntity;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -54,8 +55,19 @@ public class SeedSampler {
             }
         }
         if (pool.isEmpty()) {
-            if (exclude != null) exclude.clear();
-            pool.addAll(eligible);
+            if (exclude != null && eligible.size() > count) {
+                Set<Integer> recentlyUsed = new HashSet<>(exclude);
+                exclude.clear();
+                for (MovieEntity m : eligible) {
+                    if (!recentlyUsed.contains(m.getTmdbId())) {
+                        pool.add(m);
+                    }
+                }
+                if (pool.isEmpty()) pool.addAll(eligible);
+            } else {
+                if (exclude != null) exclude.clear();
+                pool.addAll(eligible);
+            }
         }
 
         int target = Math.min(count, pool.size());
