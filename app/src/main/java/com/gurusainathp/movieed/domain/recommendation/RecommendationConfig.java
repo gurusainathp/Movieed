@@ -50,13 +50,13 @@ public class RecommendationConfig {
     public int refillThreshold = 20;
 
     public RecommendationConfig() {
-        laneQuota.put(Category.PERSONAL, 0.22f);
-        laneQuota.put(Category.PEOPLE, 0.18f);
-        laneQuota.put(Category.GENRE, 0.14f);
-        laneQuota.put(Category.GEM, 0.12f);
-        laneQuota.put(Category.CLASSIC, 0.10f);
-        laneQuota.put(Category.LANGUAGE, 0.08f);
-        laneQuota.put(Category.TRENDING, 0.08f);
-        laneQuota.put(Category.WILDCARD, 0.08f);
+        laneQuota.put(Category.PERSONAL, 0.16f);
+        laneQuota.put(Category.PEOPLE, 0.12f);
+        laneQuota.put(Category.GENRE, 0.18f);
+        laneQuota.put(Category.GEM, 0.16f);
+        laneQuota.put(Category.CLASSIC, 0.14f);
+        laneQuota.put(Category.WILDCARD, 0.10f);
+        laneQuota.put(Category.LANGUAGE, 0.07f);
+        laneQuota.put(Category.TRENDING, 0.07f);
     }
 }
