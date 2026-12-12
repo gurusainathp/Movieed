@@ -52,7 +52,7 @@ public class CandidateFetcher {
     private static final int ROLE_CAST = 0;
     private static final int ROLE_DIRECTOR = 1;
     private static final int ROLE_COMPOSER = 2;
-    private static final int MAX_MOVIES_PER_PERSON = 8;
+    private static final int MAX_MOVIES_PER_PERSON = 4;
 
     private final Random random;
     private final CandidateScorer scorer;
@@ -140,6 +140,7 @@ public class CandidateFetcher {
                 if (d == null) continue;
                 d.setMediaType(type);
                 items.add(d);
+                if (items.size() >= 5) break;
             }
             round.seedResults.put(seed, items);
         });
