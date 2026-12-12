@@ -9,8 +9,11 @@ import androidx.lifecycle.ViewModel;
 import com.gurusainathp.movieed.BuildConfig;
 import com.gurusainathp.movieed.data.remote.api.TmdbClient;
 import com.gurusainathp.movieed.data.remote.dto.TmdbCombinedCreditsResponseDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbImageDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbPersonCastCreditDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbPersonDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbTaggedImagesResponseDto;
 import com.gurusainathp.movieed.ui.person.Filmography.Filter;
 import com.gurusainathp.movieed.ui.person.Filmography.MediaFilter;
 import com.gurusainathp.movieed.ui.person.Filmography.Role;
@@ -48,6 +51,10 @@ public class PersonViewModel extends ViewModel {
     @Nullable
     private Set<String> loggedKeys = null;
     private int loadedPersonId = -1;
+    private int imageRequestId = 0;
+    private int pendingImageRequests = 0;
+    private List<TmdbImageDto> profileImages = Collections.emptyList();
+    private List<TmdbImageDto> taggedImages = Collections.emptyList();
 
     // ---- Observables -------------------------------------------------------------------
 
@@ -176,33 +183,91 @@ public class PersonViewModel extends ViewModel {
                     }
                 });
 
+        fetchPersonImages(personId);
+    }
+
+    private void fetchPersonImages(int personId) {
+        final int requestId = ++imageRequestId;
+        pendingImageRequests = 2;
+        profileImages = Collections.emptyList();
+        taggedImages = Collections.emptyList();
+
         TmdbClient.getApiService().getPersonImages(personId, BuildConfig.TMDB_API_KEY)
-                .enqueue(new Callback<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto>() {
+                .enqueue(new Callback<TmdbImagesResponseDto>() {
                     @Override
-                    public void onResponse(@NonNull Call<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> call,
-                                           @NonNull Response<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> response) {
+                    public void onResponse(@NonNull Call<TmdbImagesResponseDto> call,
+                                           @NonNull Response<TmdbImagesResponseDto> response) {
+                        if (requestId != imageRequestId) return;
+                        List<TmdbImageDto> loaded = new ArrayList<>();
                         if (response.isSuccessful() && response.body() != null) {
-                            List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto> allImages = new ArrayList<>();
                             if (response.body().getProfiles() != null) {
-                                allImages.addAll(response.body().getProfiles());
+                                loaded.addAll(response.body().getProfiles());
                             }
-                            if (response.body().getBackdrops() != null && allImages.isEmpty()) {
-                                allImages.addAll(response.body().getBackdrops());
+                            if (response.body().getBackdrops() != null && loaded.isEmpty()) {
+                                loaded.addAll(response.body().getBackdrops());
                             }
-                            if (response.body().getPosters() != null && allImages.isEmpty()) {
-                                allImages.addAll(response.body().getPosters());
+                            if (response.body().getPosters() != null && loaded.isEmpty()) {
+                                loaded.addAll(response.body().getPosters());
                             }
-                            imageList.setValue(allImages);
-                        } else {
-                            imageList.setValue(new ArrayList<>());
                         }
+                        profileImages = loaded;
+                        onImageRequestComplete(requestId);
                     }
 
                     @Override
-                    public void onFailure(@NonNull Call<com.gurusainathp.movieed.data.remote.dto.TmdbImagesResponseDto> call, @NonNull Throwable t) {
-                        imageList.setValue(new ArrayList<>());
+                    public void onFailure(@NonNull Call<TmdbImagesResponseDto> call, @NonNull Throwable t) {
+                        if (requestId != imageRequestId) return;
+                        profileImages = Collections.emptyList();
+                        onImageRequestComplete(requestId);
                     }
                 });
+
+        TmdbClient.getApiService().getPersonTaggedImages(personId, BuildConfig.TMDB_API_KEY, 1)
+                .enqueue(new Callback<TmdbTaggedImagesResponseDto>() {
+                    @Override
+                    public void onResponse(@NonNull Call<TmdbTaggedImagesResponseDto> call,
+                                           @NonNull Response<TmdbTaggedImagesResponseDto> response) {
+                        if (requestId != imageRequestId) return;
+                        if (response.isSuccessful() && response.body() != null && response.body().getResults() != null) {
+                            taggedImages = response.body().getResults();
+                        } else {
+                            taggedImages = Collections.emptyList();
+                        }
+                        onImageRequestComplete(requestId);
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<TmdbTaggedImagesResponseDto> call, @NonNull Throwable t) {
+                        if (requestId != imageRequestId) return;
+                        taggedImages = Collections.emptyList();
+                        onImageRequestComplete(requestId);
+                    }
+                });
+    }
+
+    private void onImageRequestComplete(int requestId) {
+        if (requestId != imageRequestId) return;
+        pendingImageRequests--;
+        if (pendingImageRequests > 0) return;
+
+        // Show tagged work stills first so they appear in the bento preview, then profile shots.
+        List<TmdbImageDto> merged = new ArrayList<>();
+        Set<String> seenPaths = new HashSet<>();
+        addUniqueImages(merged, seenPaths, taggedImages);
+        addUniqueImages(merged, seenPaths, profileImages);
+        imageList.setValue(merged);
+    }
+
+    private static void addUniqueImages(List<TmdbImageDto> target,
+                                        Set<String> seenPaths,
+                                        @Nullable List<TmdbImageDto> source) {
+        if (source == null) return;
+        for (TmdbImageDto image : source) {
+            if (image == null) continue;
+            String path = image.getFilePath();
+            if (path == null || path.isEmpty() || !seenPaths.add(path)) continue;
+            target.add(image);
+        }
     }
 
     private void onCreditsLoaded(@Nullable List<TmdbPersonCastCreditDto> cast,
