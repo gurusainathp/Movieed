@@ -43,6 +43,7 @@ public class RecommendationConfig {
     public float sameReasonPenalty = 0.35f;
     public float genreOverlapPenalty = 0.12f;
     public float sessionReasonPenalty = 0.20f;   // per earlier serving of the same reason (max 4)
+    public int minSourceSeparation = 15;         // minimum items served between two servings of the exact same movie seed or person
 
     // ---- Paging ----
     public int initialBatch = 24;

@@ -45,6 +45,9 @@ public class FeedPlanner {
     private final Set<Long> seenIds = new HashSet<>();   // id + media type, so a movie and a series can't clash
     private final Map<String, Integer> reasonCounts = new HashMap<>();   // reason -> times served
     private final Map<String, Integer> sourceCounts = new HashMap<>();   // source (movie/person ID) -> times served
+    private final Map<String, Integer> lastSourceServedAtIndex = new HashMap<>(); // source -> totalServed when last served
+    private String lastPersonSrcKey = null;
+    private String lastMovieSrcKey = null;
     private final LinkedList<RecommendedMovie> recent = new LinkedList<>();   // newest first
     private int totalServed = 0;
     private int seriesServed = 0;
@@ -74,6 +77,9 @@ public class FeedPlanner {
         seenIds.clear();
         reasonCounts.clear();
         sourceCounts.clear();
+        lastSourceServedAtIndex.clear();
+        lastPersonSrcKey = null;
+        lastMovieSrcKey = null;
         seriesServed = 0;
         recent.clear();
         totalServed = 0;
@@ -142,17 +148,25 @@ public class FeedPlanner {
                 Integer sc = sourceCounts.get(srcKey);
                 srcServedCount = sc != null ? sc + 1 : 1;
                 sourceCounts.put(srcKey, srcServedCount);
+                lastSourceServedAtIndex.put(srcKey, totalServed);
+                if (pick.getSourceType() == RecommendedMovie.SourceType.PERSON) {
+                    lastPersonSrcKey = srcKey;
+                } else if (pick.getSourceType() == RecommendedMovie.SourceType.MOVIE) {
+                    lastMovieSrcKey = srcKey;
+                }
             }
 
-            Log.d("ExploreFeed", String.format(Locale.US,
-                "[%d] Served: '%s' | Lane: %s | Reason: '%s' | SourceKey: %s (count: %d)",
-                totalServed,
-                pick.getMovie() != null ? pick.getMovie().getTitle() : "Unknown",
-                pick.getCategory(),
-                pick.getPrimaryReason(),
-                srcKey != null ? srcKey : "NONE",
-                srcServedCount
-            ));
+            try {
+                Log.d("ExploreFeed", String.format(Locale.US,
+                    "[%d] Served: '%s' | Lane: %s | Reason: '%s' | SourceKey: %s (count: %d)",
+                    totalServed,
+                    pick.getMovie() != null ? pick.getMovie().getTitle() : "Unknown",
+                    pick.getCategory(),
+                    pick.getPrimaryReason(),
+                    srcKey != null ? srcKey : "NONE",
+                    srcServedCount
+                ));
+            } catch (Throwable ignored) {}
 
             recent.addFirst(pick);
             while (recent.size() > config.recentWindow) recent.removeLast();
@@ -218,6 +232,19 @@ public class FeedPlanner {
             if (srcKey != null) {
                 Integer sc = sourceCounts.get(srcKey);
                 if (sc != null && sc >= 2) {
+                    it.remove();
+                    continue;
+                }
+                Integer lastAt = lastSourceServedAtIndex.get(srcKey);
+                if (lastAt != null && (totalServed - lastAt) < config.minSourceSeparation) {
+                    it.remove();
+                    continue;
+                }
+                if (rm.getSourceType() == RecommendedMovie.SourceType.PERSON && srcKey.equals(lastPersonSrcKey)) {
+                    it.remove();
+                    continue;
+                }
+                if (rm.getSourceType() == RecommendedMovie.SourceType.MOVIE && srcKey.equals(lastMovieSrcKey)) {
                     it.remove();
                     continue;
                 }
