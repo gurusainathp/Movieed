@@ -317,253 +317,313 @@
                 android:textStyle="bold"
                 android:visibility="gone" />
 
-    <!-- ============ VIDEOS SECTION ============ -->
-
-    <!-- Header: title on the left, prev / counter / next on the right.
-         Nav lives here (not on the video) so it never fights the YouTube controls. -->
-    <LinearLayout
-        android:id="@+id/layout_videos_header"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="20dp"
-        android:layout_marginTop="24dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone"
-        tools:visibility="visible">
-
-        <TextView
-            android:id="@+id/tv_videos_header"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:letterSpacing="0.12"
-            android:text="TRAILERS &amp; VIDEOS"
-            android:textColor="@color/movieed_primary"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <ImageButton
-            android:id="@+id/btn_chevron_left"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Previous video"
-            android:padding="8dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_chevron_left"
-            app:tint="@color/movieed_text_secondary" />
-
-        <TextView
-            android:id="@+id/tv_videos_counter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="36dp"
-            android:gravity="center"
-            android:textColor="@color/movieed_text_secondary"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            tools:text="1 / 4" />
-
-        <ImageButton
-            android:id="@+id/btn_chevron_right"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Next video"
-            android:padding="8dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_chevron_right"
-            app:tint="@color/movieed_text_secondary" />
-
-    </LinearLayout>
-
-    <!-- Player card -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/card_video_player"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="20dp"
-        android:layout_marginTop="8dp"
-        android:visibility="gone"
-        app:cardBackgroundColor="@color/movieed_surface"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="2dp"
-        app:strokeColor="@color/movieed_border"
-        app:strokeWidth="1dp"
-        tools:visibility="visible">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <!-- 16:9 frame. Z-order (bottom -> top): player, thumbnail, scrim, play, spinner, error.
-                 The thumbnail sits ABOVE the player so it covers the black WebView until the
-                 first frame is actually playing. -->
-            <com.gurusainathp.movieed.ui.movie.Aspect169ConstraintLayout
-                android:id="@+id/layout_video_frame"
+            <com.gurusainathp.movieed.ui.movie.ContentAdvisoryLayout
+                android:id="@+id/layout_content_advisory"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@color/black">
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_content_advisory"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp"
+                android:visibility="gone"
+                tools:visibility="visible">
 
-                <com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
-                    android:id="@+id/youtube_player_view"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:visibility="gone"
-                    app:enableAutomaticInitialization="false"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
-
-                <ImageView
-                    android:id="@+id/iv_video_thumbnail"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:contentDescription="@null"
-                    android:scaleType="centerCrop"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    tools:src="@tools:sample/backgrounds/scenic" />
-
+                <!-- thin rounded accent rule -->
                 <View
-                    android:id="@+id/view_thumbnail_scrim"
-                    android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:background="#33000000"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
+                    android:id="@+id/view_advisory_bar"
+                    android:layout_width="3dp"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_advisory_bar" />
 
-                <ImageView
-                    android:id="@+id/btn_video_play"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
-                    android:background="@drawable/bg_video_play_button"
-                    android:contentDescription="Play video"
-                    android:padding="12dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_play_arrow"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
-
-                <com.google.android.material.progressindicator.CircularProgressIndicator
-                    android:id="@+id/progress_video_loading"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:indeterminate="true"
-                    android:visibility="gone"
-                    app:indicatorColor="@color/white"
-                    app:indicatorSize="32dp"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:trackThickness="2dp" />
-
-                <!-- Shown only when YouTube refuses to embed a video -->
                 <LinearLayout
-                    android:id="@+id/layout_video_error"
+                    android:id="@+id/layout_advisory_content"
                     android:layout_width="0dp"
-                    android:layout_height="0dp"
-                    android:background="#B3000000"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:padding="16dp"
-                    android:visibility="gone"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent">
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tv_advisory_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:text="This video can't be played here"
-                        android:textColor="@color/white"
-                        android:textSize="13sp" />
+                        android:letterSpacing="0.12"
+                        android:text="CONTENT ADVISORY"
+                        android:textColor="@color/movieed_accent"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_watch_on_youtube"
-                        style="@style/Widget.Material3.Button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:layout_marginTop="12dp"
-                        android:backgroundTint="@color/movieed_primary"
-                        android:text="Watch on YouTube"
-                        android:textColor="@color/movieed_background"
+                    <TextView
+                        android:id="@+id/tv_advisory_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingExtra="2dp"
+                        android:textColor="@color/movieed_text_primary"
                         android:textSize="13sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="20dp" />
+                        tools:text="Nudity · Strong violence · Language" />
 
                 </LinearLayout>
 
-            </com.gurusainathp.movieed.ui.movie.Aspect169ConstraintLayout>
+                <!-- Square certification badge matched to the advisory bar height -->
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/tv_details_rating"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center_vertical"
+                    android:background="@drawable/bg_rating_badge"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.03"
+                    android:lineSpacingMultiplier="0.92"
+                    android:maxLines="2"
+                    android:padding="5dp"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:visibility="gone"
+                    app:autoSizeMaxTextSize="15sp"
+                    app:autoSizeMinTextSize="9sp"
+                    app:autoSizeStepGranularity="1sp"
+                    app:autoSizeTextType="uniform"
+                    tools:text="PG-13"
+                    tools:visibility="visible" />
 
-            <!-- Badge + title -->
+            </com.gurusainathp.movieed.ui.movie.ContentAdvisoryLayout>
+
+            <!-- ============ VIDEOS SECTION ============ -->
+
             <LinearLayout
+                android:id="@+id/layout_videos_header"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="28dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="12dp">
+                android:visibility="gone"
+                tools:visibility="visible">
 
                 <TextView
-                    android:id="@+id/tv_video_type_badge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_unselected_filter"
-                    android:letterSpacing="0.08"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="3dp"
-                    android:textAllCaps="true"
-                    android:textColor="@color/movieed_primary"
-                    android:textSize="10sp"
-                    android:textStyle="bold"
-                    tools:text="TRAILER" />
-
-                <TextView
-                    android:id="@+id/tv_video_title"
+                    android:id="@+id/tv_videos_header"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/movieed_text_primary"
-                    android:textSize="13sp"
+                    android:letterSpacing="0.12"
+                    android:text="TRAILERS &amp; VIDEOS"
+                    android:textColor="@color/movieed_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/btn_chevron_left"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Previous video"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_chevron_left"
+                    app:tint="@color/movieed_text_secondary" />
+
+                <TextView
+                    android:id="@+id/tv_videos_counter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:minWidth="36dp"
+                    android:textColor="@color/movieed_text_secondary"
+                    android:textSize="12sp"
                     android:textStyle="bold"
-                    tools:text="Official Trailer #1" />
+                    tools:text="1 / 4" />
+
+                <ImageButton
+                    android:id="@+id/btn_chevron_right"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Next video"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="@color/movieed_text_secondary" />
 
             </LinearLayout>
 
-        </LinearLayout>
+            <!-- Card-less player: just a rounded 16:9 frame, then a plain text line under it.
+                 (Same id as before so the controller still toggles the whole block.) -->
+            <LinearLayout
+                android:id="@+id/card_video_player"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
 
-    </com.google.android.material.card.MaterialCardView>
+                <com.gurusainathp.movieed.ui.movie.Aspect169ConstraintLayout
+                    android:id="@+id/layout_video_frame"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_video_frame"
+                    android:clipToOutline="true">
 
-    <!-- Thumbnail selector strip (unchanged) -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_video_strip"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:clipToPadding="false"
-        android:orientation="horizontal"
-        android:paddingStart="20dp"
-        android:paddingEnd="8dp"
-        android:visibility="gone"
-        tools:listitem="@layout/item_video_thumbnail"
-        tools:visibility="visible" />
+                    <com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
+                        android:id="@+id/youtube_player_view"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone"
+                        app:enableAutomaticInitialization="false"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                    <ImageView
+                        android:id="@+id/iv_video_thumbnail"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:contentDescription="@null"
+                        android:scaleType="centerCrop"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        tools:src="@tools:sample/backgrounds/scenic" />
+
+                    <View
+                        android:id="@+id/view_thumbnail_scrim"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:background="#33000000"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                    <ImageView
+                        android:id="@+id/btn_video_play"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:background="@drawable/bg_video_play_button"
+                        android:contentDescription="Play video"
+                        android:padding="12dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_play_arrow"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                    <com.google.android.material.progressindicator.CircularProgressIndicator
+                        android:id="@+id/progress_video_loading"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:indeterminate="true"
+                        android:visibility="gone"
+                        app:indicatorColor="@color/white"
+                        app:indicatorSize="32dp"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:trackThickness="2dp" />
+
+                    <LinearLayout
+                        android:id="@+id/layout_video_error"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:background="#B3000000"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:padding="16dp"
+                        android:visibility="gone"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:text="This video can't be played here"
+                            android:textColor="@color/white"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_watch_on_youtube"
+                            style="@style/Widget.Material3.Button"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="12dp"
+                            android:backgroundTint="@color/movieed_primary"
+                            android:text="Watch on YouTube"
+                            android:textColor="@color/movieed_background"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="20dp" />
+
+                    </LinearLayout>
+
+                </com.gurusainathp.movieed.ui.movie.Aspect169ConstraintLayout>
+
+                <!-- Type + title as plain text, no pill, no container -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tv_video_type_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:letterSpacing="0.1"
+                        android:textAllCaps="true"
+                        android:textColor="@color/movieed_accent"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        tools:text="TRAILER" />
+
+                    <TextView
+                        android:id="@+id/tv_video_title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/movieed_text_primary"
+                        android:textSize="13sp"
+                        tools:text="Official Trailer #1" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Thumbnail selector strip -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_video_strip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="8dp"
+                android:visibility="gone"
+                tools:listitem="@layout/item_video_thumbnail"
+                tools:visibility="visible" />
 
             <!-- Cast Section -->
             <TextView

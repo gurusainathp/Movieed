@@ -12,18 +12,22 @@ import com.gurusainathp.movieed.data.local.entity.MovieEntity;
 import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
 import com.gurusainathp.movieed.data.remote.api.TmdbClient;
 import com.gurusainathp.movieed.data.remote.dto.TmdbCastDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbContentRatingsResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbCountryWatchProvidersDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbCreditsResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbCrewDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbKeywordsResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbProviderDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbReleaseDatesResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbVideoDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbVideosResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.WatchProviderItem;
 import com.gurusainathp.movieed.data.repository.MovieRepository;
 import com.gurusainathp.movieed.domain.AppPreloader;
+import com.gurusainathp.movieed.domain.util.ContentAdvisoryHelper;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -47,7 +51,13 @@ public class MovieDetailsViewModel extends AndroidViewModel {
     private final MutableLiveData<List<TmdbMovieDto>> recommendationList = new MutableLiveData<>();
     private final MutableLiveData<List<com.gurusainathp.movieed.data.remote.dto.TmdbImageDto>> imageList = new MutableLiveData<>();
     private final MutableLiveData<List<TmdbVideoDto>> videoList = new MutableLiveData<>();
+    private final MutableLiveData<ContentAdvisoryHelper.ResolvedAdvisory> contentAdvisory = new MutableLiveData<>();
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
+
+    private int advisoryRequestId = 0;
+    private ContentAdvisoryHelper.AdvisoryData latestAdvisoryData =
+            new ContentAdvisoryHelper.AdvisoryData(null, new ArrayList<>(), ContentAdvisoryHelper.Severity.UNKNOWN);
+    private List<String> latestKeywordWarnings = new ArrayList<>();
 
     public MovieDetailsViewModel(@NonNull Application application) {
         super(application);
@@ -82,6 +92,10 @@ public class MovieDetailsViewModel extends AndroidViewModel {
         return videoList;
     }
 
+    public LiveData<ContentAdvisoryHelper.ResolvedAdvisory> getContentAdvisory() {
+        return contentAdvisory;
+    }
+
     public LiveData<String> getErrorMessage() {
         return errorMessage;
     }
@@ -99,6 +113,11 @@ public class MovieDetailsViewModel extends AndroidViewModel {
     }
 
     private void loadDetails(int tmdbId, boolean isTv, boolean allowFallback) {
+        final int requestId = ++advisoryRequestId;
+        latestAdvisoryData = new ContentAdvisoryHelper.AdvisoryData(
+                null, new ArrayList<>(), ContentAdvisoryHelper.Severity.UNKNOWN);
+        latestKeywordWarnings = new ArrayList<>();
+
         Call<TmdbMovieDto> detailsCall = isTv ?
                 TmdbClient.getApiService().getTvDetails(tmdbId, BuildConfig.TMDB_API_KEY) :
                 TmdbClient.getApiService().getMovieDetails(tmdbId, BuildConfig.TMDB_API_KEY);
@@ -266,6 +285,86 @@ public class MovieDetailsViewModel extends AndroidViewModel {
                 videoList.setValue(new ArrayList<>());
             }
         });
+
+        fetchContentAdvisory(tmdbId, isTv, requestId);
+    }
+
+    private void fetchContentAdvisory(int tmdbId, boolean isTv, int requestId) {
+        if (isTv) {
+            TmdbClient.getApiService().getTvContentRatings(tmdbId, BuildConfig.TMDB_API_KEY)
+                    .enqueue(new Callback<TmdbContentRatingsResponseDto>() {
+                        @Override
+                        public void onResponse(@NonNull Call<TmdbContentRatingsResponseDto> call,
+                                               @NonNull Response<TmdbContentRatingsResponseDto> response) {
+                            if (requestId != advisoryRequestId) return;
+                            if (response.isSuccessful() && response.body() != null) {
+                                latestAdvisoryData = ContentAdvisoryHelper.fromTvContentRatings(response.body());
+                                publishResolvedAdvisory();
+                            }
+                        }
+
+                        @Override
+                        public void onFailure(@NonNull Call<TmdbContentRatingsResponseDto> call,
+                                              @NonNull Throwable t) {
+                        }
+                    });
+        } else {
+            TmdbClient.getApiService().getMovieReleaseDates(tmdbId, BuildConfig.TMDB_API_KEY)
+                    .enqueue(new Callback<TmdbReleaseDatesResponseDto>() {
+                        @Override
+                        public void onResponse(@NonNull Call<TmdbReleaseDatesResponseDto> call,
+                                               @NonNull Response<TmdbReleaseDatesResponseDto> response) {
+                            if (requestId != advisoryRequestId) return;
+                            if (response.isSuccessful() && response.body() != null) {
+                                latestAdvisoryData = ContentAdvisoryHelper.fromMovieReleaseDates(response.body());
+                                publishResolvedAdvisory();
+                            }
+                        }
+
+                        @Override
+                        public void onFailure(@NonNull Call<TmdbReleaseDatesResponseDto> call,
+                                              @NonNull Throwable t) {
+                        }
+                    });
+        }
+
+        Call<TmdbKeywordsResponseDto> keywordsCall = isTv ?
+                TmdbClient.getApiService().getTvKeywords(tmdbId, BuildConfig.TMDB_API_KEY) :
+                TmdbClient.getApiService().getMovieKeywords(tmdbId, BuildConfig.TMDB_API_KEY);
+
+        keywordsCall.enqueue(new Callback<TmdbKeywordsResponseDto>() {
+            @Override
+            public void onResponse(@NonNull Call<TmdbKeywordsResponseDto> call,
+                                   @NonNull Response<TmdbKeywordsResponseDto> response) {
+                if (requestId != advisoryRequestId) return;
+                if (response.isSuccessful() && response.body() != null) {
+                    latestKeywordWarnings = ContentAdvisoryHelper.extractWarningsFromKeywords(response.body());
+                    publishResolvedAdvisory();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<TmdbKeywordsResponseDto> call,
+                                  @NonNull Throwable t) {
+            }
+        });
+    }
+
+    private void publishResolvedAdvisory() {
+        List<String> warnings = ContentAdvisoryHelper.resolveWarnings(
+                latestAdvisoryData.officialDescriptors,
+                latestKeywordWarnings
+        );
+        ContentAdvisoryHelper.Severity advisorySeverity = ContentAdvisoryHelper.resolveAdvisorySeverity(
+                latestAdvisoryData.certificationSeverity,
+                warnings
+        );
+        contentAdvisory.setValue(new ContentAdvisoryHelper.ResolvedAdvisory(
+                latestAdvisoryData.certification,
+                latestAdvisoryData.certificationSeverity,
+                warnings,
+                advisorySeverity
+        ));
     }
 
     private int getVideoTypePriority(TmdbVideoDto video) {

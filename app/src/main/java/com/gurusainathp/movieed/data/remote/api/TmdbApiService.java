@@ -1,10 +1,13 @@
 package com.gurusainathp.movieed.data.remote.api;
 
 import com.gurusainathp.movieed.data.remote.dto.TmdbCombinedCreditsResponseDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbContentRatingsResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbCreditsResponseDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbKeywordsResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbPersonDto;
+import com.gurusainathp.movieed.data.remote.dto.TmdbReleaseDatesResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbVideosResponseDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbWatchProvidersResponseDto;
 
@@ -136,6 +139,30 @@ public interface TmdbApiService {
 
     @GET("tv/{tv_id}/videos")
     Call<TmdbVideosResponseDto> getTvVideos(
+            @Path("tv_id") int tvId,
+            @Query("api_key") String apiKey
+    );
+
+    @GET("movie/{movie_id}/release_dates")
+    Call<TmdbReleaseDatesResponseDto> getMovieReleaseDates(
+            @Path("movie_id") int movieId,
+            @Query("api_key") String apiKey
+    );
+
+    @GET("tv/{tv_id}/content_ratings")
+    Call<TmdbContentRatingsResponseDto> getTvContentRatings(
+            @Path("tv_id") int tvId,
+            @Query("api_key") String apiKey
+    );
+
+    @GET("movie/{movie_id}/keywords")
+    Call<TmdbKeywordsResponseDto> getMovieKeywords(
+            @Path("movie_id") int movieId,
+            @Query("api_key") String apiKey
+    );
+
+    @GET("tv/{tv_id}/keywords")
+    Call<TmdbKeywordsResponseDto> getTvKeywords(
             @Path("tv_id") int tvId,
             @Query("api_key") String apiKey
     );

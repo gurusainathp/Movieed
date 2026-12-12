@@ -40,4 +40,16 @@
     <color name="movieed_status_airing">#FFB74D</color>
     <color name="movieed_status_cancelled">#E57373</color>
     <color name="movieed_status_production">#64B5F6</color>
+
+    <!-- Content rating & advisory tints (aligned with Movieed Dark palette) -->
+    <color name="movieed_rating_safe_bg">#2481C784</color>
+    <color name="movieed_rating_safe_stroke">#7381C784</color>
+    <color name="movieed_rating_mild_bg">#247FADA3</color>
+    <color name="movieed_rating_mild_stroke">#737FADA3</color>
+    <color name="movieed_rating_moderate_bg">#24D1B88C</color>
+    <color name="movieed_rating_moderate_stroke">#73D1B88C</color>
+    <color name="movieed_rating_strong_bg">#24C98B6B</color>
+    <color name="movieed_rating_strong_stroke">#73C98B6B</color>
+    <color name="movieed_rating_mature_bg">#24E57373</color>
+    <color name="movieed_rating_mature_stroke">#73E57373</color>
 </resources>

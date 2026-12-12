@@ -2,7 +2,15 @@ package com.gurusainathp.movieed.ui.movie;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import android.graphics.Typeface;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -22,6 +30,7 @@ import com.gurusainathp.movieed.data.local.entity.MovieLogEntity;
 import com.gurusainathp.movieed.data.remote.dto.TmdbGenreDto;
 import com.gurusainathp.movieed.data.remote.dto.TmdbMovieDto;
 import com.gurusainathp.movieed.domain.model.Movie;
+import com.gurusainathp.movieed.domain.util.ContentAdvisoryHelper;
 import com.gurusainathp.movieed.domain.util.GenreMapper;
 import com.gurusainathp.movieed.ui.person.PersonDetailsActivity;
 
@@ -61,6 +70,11 @@ public class MovieDetailsActivity extends AppCompatActivity {
     private TextView tvStatusBadge;
     private TextView tvTitle;
     private TextView tvYear;
+    private TextView tvDetailsRating;
+    private View layoutContentAdvisory;
+    private View viewAdvisoryBar;
+    private TextView tvAdvisoryLabel;
+    private TextView tvAdvisoryText;
     private TextView tvOverview;
     private TextView tvReadMore;
     private boolean isOverviewExpanded = false;
@@ -112,6 +126,11 @@ public class MovieDetailsActivity extends AppCompatActivity {
         tvStatusBadge = findViewById(R.id.tv_details_status_badge);
         tvTitle = findViewById(R.id.tv_details_title);
         tvYear = findViewById(R.id.tv_details_year);
+        tvDetailsRating = findViewById(R.id.tv_details_rating);
+        layoutContentAdvisory = findViewById(R.id.layout_content_advisory);
+        viewAdvisoryBar = findViewById(R.id.view_advisory_bar);
+        tvAdvisoryLabel = findViewById(R.id.tv_advisory_label);
+        tvAdvisoryText = findViewById(R.id.tv_advisory_text);
         tvOverview = findViewById(R.id.tv_details_overview);
         tvReadMore = findViewById(R.id.tv_read_more);
 
@@ -401,6 +420,8 @@ public class MovieDetailsActivity extends AppCompatActivity {
 
         viewModel.getVideoList().observe(this, videos -> videoController.setVideos(videos));
 
+        viewModel.getContentAdvisory().observe(this, this::updateRatingAndAdvisory);
+
         viewModel.getMovieByTmdbId(tmdbId).observe(this, movieEntity -> {
             // Local entity update if needed
         });
@@ -454,6 +475,145 @@ public class MovieDetailsActivity extends AppCompatActivity {
         tvStatusBadge.setText(label);
         tvStatusBadge.setTextColor(textColor);
         tvStatusBadge.setVisibility(View.VISIBLE);
+    }
+
+    private void updateRatingAndAdvisory(ContentAdvisoryHelper.ResolvedAdvisory advisory) {
+        if (advisory == null) {
+            if (tvDetailsRating != null) tvDetailsRating.setVisibility(View.GONE);
+            if (layoutContentAdvisory != null) layoutContentAdvisory.setVisibility(View.GONE);
+            return;
+        }
+
+        boolean hasCertification = advisory.certification != null && !advisory.certification.trim().isEmpty();
+        boolean hasWarnings = !advisory.warnings.isEmpty();
+
+        if (!hasCertification && !hasWarnings) {
+            if (tvDetailsRating != null) tvDetailsRating.setVisibility(View.GONE);
+            if (layoutContentAdvisory != null) layoutContentAdvisory.setVisibility(View.GONE);
+            return;
+        }
+
+        int strokeWidthPx = Math.max(1, Math.round(getResources().getDisplayMetrics().density));
+
+        if (tvDetailsRating != null) {
+            if (hasCertification) {
+                int[] badgePalette = resolveSeverityColors(advisory.certificationSeverity);
+                tvDetailsRating.setText(advisory.certification);
+                tvDetailsRating.setTextColor(badgePalette[0]);
+                tintShapeDrawable(tvDetailsRating.getBackground(), badgePalette[1], badgePalette[2], strokeWidthPx);
+                tvDetailsRating.setVisibility(View.VISIBLE);
+            } else {
+                tvDetailsRating.setVisibility(View.GONE);
+            }
+        }
+
+        if (layoutContentAdvisory != null && tvAdvisoryText != null) {
+            int[] cardPalette = resolveSeverityColors(
+                    hasWarnings ? advisory.advisorySeverity : advisory.certificationSeverity
+            );
+            tintShapeDrawable(layoutContentAdvisory.getBackground(), cardPalette[1], cardPalette[2], strokeWidthPx);
+            if (viewAdvisoryBar != null) {
+                tintShapeDrawable(viewAdvisoryBar.getBackground(), cardPalette[0], 0, 0);
+            }
+            if (tvAdvisoryLabel != null) {
+                tvAdvisoryLabel.setTextColor(cardPalette[0]);
+            }
+            if (hasWarnings) {
+                tvAdvisoryText.setText(formatAdvisorySpannable(advisory.warnings));
+            } else {
+                tvAdvisoryText.setText(ContentAdvisoryHelper.getDefaultSummaryForCertification(
+                        advisory.certification, advisory.certificationSeverity
+                ));
+            }
+            layoutContentAdvisory.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private SpannableStringBuilder formatAdvisorySpannable(List<String> warnings) {
+        SpannableStringBuilder builder = new SpannableStringBuilder();
+        String separator = "  ·  ";
+        for (int i = 0; i < warnings.size(); i++) {
+            String item = warnings.get(i);
+            if (i > 0) {
+                int sepStart = builder.length();
+                builder.append(separator);
+                int dotColor = resolveSeverityColors(ContentAdvisoryHelper.classifyWarning(item))[0];
+                builder.setSpan(new ForegroundColorSpan(dotColor), sepStart, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                builder.setSpan(new StyleSpan(Typeface.BOLD), sepStart, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            int itemStart = builder.length();
+            builder.append(item);
+            builder.setSpan(
+                    new ForegroundColorSpan(ContextCompat.getColor(this, R.color.movieed_text_primary)),
+                    itemStart,
+                    builder.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            );
+        }
+        return builder;
+    }
+
+    private void tintShapeDrawable(Drawable drawable, int fillColor, int strokeColor, int strokeWidthPx) {
+        if (drawable == null) return;
+        Drawable mutated = drawable.mutate();
+        if (mutated instanceof LayerDrawable) {
+            Drawable tintLayer = ((LayerDrawable) mutated).findDrawableByLayerId(R.id.advisory_tint_layer);
+            if (tintLayer != null) {
+                mutated = tintLayer.mutate();
+            }
+        }
+        if (mutated instanceof GradientDrawable) {
+            GradientDrawable shape = (GradientDrawable) mutated;
+            shape.setColor(fillColor);
+            if (strokeWidthPx > 0) {
+                shape.setStroke(strokeWidthPx, strokeColor);
+            }
+        }
+    }
+
+    /**
+     * Returns {foreground/accent, translucent fill, translucent border} aligned with the Movieed theme.
+     */
+    private int[] resolveSeverityColors(ContentAdvisoryHelper.Severity severity) {
+        switch (severity) {
+            case SAFE:
+                return new int[]{
+                        ContextCompat.getColor(this, R.color.movieed_status_completed),
+                        ContextCompat.getColor(this, R.color.movieed_rating_safe_bg),
+                        ContextCompat.getColor(this, R.color.movieed_rating_safe_stroke)
+                };
+            case MILD:
+                return new int[]{
+                        ContextCompat.getColor(this, R.color.movieed_bubble_glass),
+                        ContextCompat.getColor(this, R.color.movieed_rating_mild_bg),
+                        ContextCompat.getColor(this, R.color.movieed_rating_mild_stroke)
+                };
+            case MODERATE:
+                return new int[]{
+                        ContextCompat.getColor(this, R.color.movieed_accent),
+                        ContextCompat.getColor(this, R.color.movieed_rating_moderate_bg),
+                        ContextCompat.getColor(this, R.color.movieed_rating_moderate_stroke)
+                };
+            case STRONG:
+                return new int[]{
+                        ContextCompat.getColor(this, R.color.movieed_bubble_clay),
+                        ContextCompat.getColor(this, R.color.movieed_rating_strong_bg),
+                        ContextCompat.getColor(this, R.color.movieed_rating_strong_stroke)
+                };
+            case MATURE:
+                return new int[]{
+                        ContextCompat.getColor(this, R.color.movieed_status_cancelled),
+                        ContextCompat.getColor(this, R.color.movieed_rating_mature_bg),
+                        ContextCompat.getColor(this, R.color.movieed_rating_mature_stroke)
+                };
+            case UNKNOWN:
+            default:
+                return new int[]{
+                        ContextCompat.getColor(this, R.color.movieed_text_secondary),
+                        ContextCompat.getColor(this, R.color.movieed_surface_elevated),
+                        ContextCompat.getColor(this, R.color.movieed_border)
+                };
+        }
     }
 
     private String formatVoteCount(int count) {
